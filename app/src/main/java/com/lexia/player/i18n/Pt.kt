@@ -101,6 +101,7 @@ object Pt : Strings {
     override val alreadyPurchased = "Já comprado: a verificar…"
     override val purchasePending = "Compra a aguardar validação da Amazon."
     override val purchaseFailed = "A compra não foi concluída."
+    override val storeUnavailable = "Compra indisponível: a aplicação tem de ser instalada a partir da Amazon Appstore para poder ser comprada."
 
     override val reconnecting = "A religar ao direto…"
     override fun playbackError(code: String) = "Não é possível reproduzir ($code). Experimente outro canal ou mude o formato do direto."

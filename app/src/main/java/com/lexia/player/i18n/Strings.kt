@@ -114,6 +114,7 @@ interface Strings {
     val alreadyPurchased: String
     val purchasePending: String
     val purchaseFailed: String
+    val storeUnavailable: String
 
     // Lecteur
     val reconnecting: String

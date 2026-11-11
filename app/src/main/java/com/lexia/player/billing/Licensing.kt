@@ -2,6 +2,8 @@ package com.lexia.player.billing
 
 import com.lexia.player.i18n.S
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,14 +75,22 @@ object Licensing {
     /** true quand l'essai est terminé et qu'aucune offre n'est active. */
     val locked: Boolean get() = requiresPurchase && !unlocked && daysLeft() == 0
 
-    fun buyYearly() {
-        message = null
-        BillingBackend.purchase(BillingBackend.SKU_YEARLY)
+    fun buyYearly() = buy(BillingBackend.SKU_YEARLY)
+
+    fun buyLifetime() = buy(BillingBackend.SKU_LIFETIME)
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Sans réponse d'Amazon (appli installée hors Appstore), on l'explique au lieu de ne rien faire. */
+    private val noStoreResponse = Runnable {
+        if (message == null && !unlocked) message = S.storeUnavailable
     }
 
-    fun buyLifetime() {
+    private fun buy(sku: String) {
         message = null
-        BillingBackend.purchase(BillingBackend.SKU_LIFETIME)
+        handler.removeCallbacks(noStoreResponse)
+        handler.postDelayed(noStoreResponse, 6_000)
+        BillingBackend.purchase(sku)
     }
 
     fun restore() {

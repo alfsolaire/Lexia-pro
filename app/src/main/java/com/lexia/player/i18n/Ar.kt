@@ -101,6 +101,7 @@ object Ar : Strings {
     override val alreadyPurchased = "تم الشراء مسبقًا: جارٍ التحقق…"
     override val purchasePending = "عملية الشراء بانتظار موافقة Amazon."
     override val purchaseFailed = "لم تكتمل عملية الشراء."
+    override val storeUnavailable = "تعذّر الشراء: يجب تثبيت التطبيق من متجر Amazon Appstore لإتمام الشراء."
 
     override val reconnecting = "جارٍ إعادة الاتصال بالبث المباشر…"
     override fun playbackError(code: String) = "تعذّر التشغيل ($code). جرّب قناة أخرى أو غيّر تنسيق البث المباشر."
