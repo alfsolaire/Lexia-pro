@@ -3,7 +3,7 @@ package com.lexia.player.i18n
 object Pl : Strings {
     override val htmlLang = "pl"
 
-    override val appSubtitle = "IPTV dla Fire TV"
+    override val appSubtitle = "Odtwarzacz wideo dla Fire TV"
     override val loading = "Ładowanie…"
     override val errorTitle = "Wystąpił błąd"
     override val retry = "Spróbuj ponownie"

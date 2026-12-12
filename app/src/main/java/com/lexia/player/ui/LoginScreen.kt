@@ -164,9 +164,10 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(S.versionLabel(BuildConfig.VERSION_NAME), color = TextDim.copy(alpha = 0.7f), fontSize = 12.sp)
         }
+        // Formulaire aligné en haut : il ne bouge plus en passant de Xtream Codes à Lien M3U.
         Column(
-            modifier = Modifier.weight(1.2f).fillMaxHeight(),
-            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1.2f).fillMaxHeight().padding(top = 24.dp),
+            verticalArrangement = Arrangement.Top,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(
