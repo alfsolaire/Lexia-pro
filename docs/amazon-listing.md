@@ -11,7 +11,8 @@
 - **Appareils** : Fire TV uniquement (toutes générations récentes)
 - **Langues de l'application** : français, anglais, espagnol, italien, allemand, portugais, arabe
   (à déclarer dans la console ; une description par langue ci-dessous)
-- **Politique de confidentialité** : lien vers `docs/privacy-policy.md` (voir README)
+- **Politique de confidentialité** : https://github.com/alfsolaire/Lexia-pro/blob/claude/fire-tv-application-nh4a6i/docs/privacy-policy.md
+- **E-mail de contact (support)** : tvpro@loyermalin.fr
 
 ## Description courte (FR)
 Lecteur IPTV rapide et élégant pour Fire TV : Xtream Codes et M3U, guide des programmes, films, séries et reprise de lecture.

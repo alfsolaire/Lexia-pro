@@ -31,7 +31,7 @@ toutes les informations enregistrées. Un compte peut aussi être supprimé depu
 
 ## Contact
 
-Pour toute question : [votre adresse e-mail de contact]
+Pour toute question : tvpro@loyermalin.fr
 
 ---
 
@@ -49,4 +49,4 @@ it only plays streams the user is entitled to through their own subscription wit
 - No personal data collection by the publisher, no advertising trackers, no analytics, no data sale.
 - Uninstalling the app or clearing its data removes everything it stored.
 
-Contact: [your contact e-mail]
+Contact: tvpro@loyermalin.fr
