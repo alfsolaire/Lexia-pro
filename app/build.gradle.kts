@@ -11,8 +11,8 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.8.5"
+        versionCode = 16
+        versionName = "1.8.6"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).
@@ -44,7 +44,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Réduction du code et des ressources : l'APK Amazon doit rester sous 10 Mo.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (keystorePath != null) "release" else "debug")
         }
     }
