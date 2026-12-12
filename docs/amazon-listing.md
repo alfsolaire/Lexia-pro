@@ -166,6 +166,12 @@ WAŻNE: Alf TV Pro IPTV jest wyłącznie odtwarzaczem. Nie zawiera ani nie dosta
 Potrzebujesz subskrypcji u autoryzowanego dostawcy treści. Wydawca nie jest powiązany z żadnym dostawcą treści
 i nie popiera rozpowszechniania treści bez zgody właścicieli praw.
 
+## Instructions de test pour la revue Amazon (Testing Instructions)
+Alf TV Pro is a player only and ships with no content. To test it, choose « M3U link » on the login screen and enter this
+demo playlist (royalty-free test streams and Creative Commons films by the Blender Foundation):
+https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/docs/demo/alftvpro-demo.m3u
+The 7-day free trial starts on first launch; the yearly subscription and the lifetime unlock are in-app purchases.
+
 ## Visuels (dossier `store-assets/`)
 | Fichier | Usage dans la console Amazon |
 |---|---|

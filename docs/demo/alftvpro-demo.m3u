@@ -1,0 +1,9 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/store-assets/icon-512.png" group-title="Démo – flux de test",Flux de test HLS (Apple)
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/store-assets/icon-512.png" group-title="Démo – flux de test",Flux de test HLS (Mux)
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/store-assets/icon-512.png" group-title="Démo – films libres (Blender, CC BY)",Big Buck Bunny (Blender Foundation)
+https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_720p_h264.mov
+#EXTINF:-1 tvg-logo="https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/store-assets/icon-512.png" group-title="Démo – films libres (Blender, CC BY)",Sintel – bande-annonce (Blender Foundation)
+https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4
