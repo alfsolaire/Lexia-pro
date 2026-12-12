@@ -124,4 +124,15 @@ object Ar : Strings {
     override val phoneMissing = "حقول ناقصة"
     override val phoneMissingDetail = "ارجع واملأ جميع الحقول."
     override val phoneInvalid = "رابط غير صالح"
+
+    override val sourceProblem = "مشكلة في اشتراكك"
+    override fun errExpired(date: String?) = if (date != null) "انتهى اشتراك IPTV الخاص بك في $date. جدّده لدى مزوّدك ثم اضغط إعادة المحاولة." else "انتهى اشتراك IPTV الخاص بك. جدّده لدى مزوّدك ثم اضغط إعادة المحاولة."
+    override val errDisabled = "أوقف مزوّد IPTV هذا الحساب. تواصل معه لإعادة تفعيله."
+    override val errAccessDenied = "رفض المزوّد الوصول: اسم المستخدم أو كلمة المرور غير صحيحة، أو انتهى الاشتراك."
+    override val errLinkDead = "رابط اشتراكك لم يعد يعمل (رابط معطّل). تحقّق منه لدى مزوّدك أو غيّر المصدر."
+    override val errTooManyConnections = "عدد كبير جدًا من الاتصالات المتزامنة على هذا الاشتراك. أغلق التطبيق على الشاشات الأخرى ثم أعد المحاولة."
+    override val errNoConnection = "تعذّر الوصول إلى خادم اشتراكك: الرابط معطّل أو التلفاز غير متصل بالإنترنت."
+    override val errChannelUnavailable = "هذه القناة لا تعمل حاليًا. جرّب قناة أخرى."
+    override val editSource = "تغيير المصدر"
+    override val playerRetryHint = "OK: إعادة المحاولة   ·   رجوع: العودة إلى القائمة"
 }

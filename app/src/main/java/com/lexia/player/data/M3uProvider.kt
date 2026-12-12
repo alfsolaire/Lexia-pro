@@ -13,7 +13,7 @@ class M3uProvider(private val url: String) : IptvProvider {
 
     private suspend fun all(): List<Content> = mutex.withLock {
         entries ?: Http.readLines(url) { parse(it) }.also {
-            if (it.isEmpty()) throw IOException(S.errEmptyPlaylist)
+            if (it.isEmpty()) throw IptvError(IptvError.Kind.LINK_DEAD)
             entries = it
         }
     }

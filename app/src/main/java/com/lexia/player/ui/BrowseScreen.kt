@@ -86,6 +86,7 @@ fun BrowseScreen(
     prefs: Prefs,
     onPlay: (List<Content>, Int) -> Unit,
     onOpenSeries: (Content) -> Unit,
+    onEditSource: () -> Unit,
 ) {
     val provider = Session.provider ?: return
     var categories by remember { mutableStateOf<List<Category>?>(null) }
@@ -140,7 +141,7 @@ fun BrowseScreen(
 
     val cats = categories
     when {
-        error != null -> ErrorMessage(error.orEmpty()) { reloadKey++ }
+        error != null -> ErrorMessage(error.orEmpty(), { reloadKey++ }, onEditSource, S.sourceProblem)
         cats == null -> Loading(S.loadingTitle(title))
         else -> {
             val counts = remember(items) { items.groupingBy { it.categoryId }.eachCount() }

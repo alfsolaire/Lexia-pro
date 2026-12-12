@@ -45,7 +45,7 @@ import com.lexia.player.data.Session
 import kotlinx.coroutines.CancellationException
 
 @Composable
-fun SeriesScreen(series: Content, prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
+fun SeriesScreen(series: Content, prefs: Prefs, onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) {
     val provider = Session.provider ?: return
     val resumeTick = rememberResumeTick()
     val progress = remember(resumeTick) { prefs.resumeProgress() }
@@ -69,7 +69,7 @@ fun SeriesScreen(series: Content, prefs: Prefs, onPlay: (List<Content>, Int) -> 
 
     val d = details
     when {
-        error != null -> ErrorMessage(error.orEmpty()) { reloadKey++ }
+        error != null -> ErrorMessage(error.orEmpty(), { reloadKey++ }, onEditSource, S.sourceProblem)
         d == null -> Loading(S.loadingSeries)
         else -> Row(Modifier.fillMaxSize().background(Bg)) {
             val firstFocus = remember { FocusRequester() }

@@ -124,4 +124,15 @@ object It : Strings {
     override val phoneMissing = "Campi mancanti"
     override val phoneMissingDetail = "Torna indietro e compila tutti i campi."
     override val phoneInvalid = "Link non valido"
+
+    override val sourceProblem = "Problema con il tuo abbonamento"
+    override fun errExpired(date: String?) = if (date != null) "Il tuo abbonamento IPTV è scaduto il $date. Rinnovalo presso il tuo fornitore, poi premi Riprova." else "Il tuo abbonamento IPTV è scaduto. Rinnovalo presso il tuo fornitore, poi premi Riprova."
+    override val errDisabled = "Questo account è stato sospeso dal tuo fornitore IPTV. Contattalo per riattivarlo."
+    override val errAccessDenied = "Accesso negato dal fornitore: nome utente o password errati, oppure abbonamento scaduto."
+    override val errLinkDead = "Il link del tuo abbonamento non funziona più (link non attivo). Verificalo con il tuo fornitore o modifica la sorgente."
+    override val errTooManyConnections = "Troppe connessioni contemporanee su questo abbonamento. Chiudi l'app sugli altri schermi, poi riprova."
+    override val errNoConnection = "Impossibile raggiungere il server del tuo abbonamento: il link non funziona o la TV non è connessa a Internet."
+    override val errChannelUnavailable = "Questo canale al momento non funziona. Prova un altro canale."
+    override val editSource = "Modifica sorgente"
+    override val playerRetryHint = "OK: riprova   ·   Indietro: torna all'elenco"
 }

@@ -21,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
@@ -46,6 +47,7 @@ class PlayerActivity : ComponentActivity() {
     private var current: Content? = null
     private var epgJob: Job? = null
     private var pausedAt = 0L
+    private var errorShown = false
     private var lastLiveRetry = 0L
     private var recorder: LiveRecorder? = null
     private var inTimeshift = false
@@ -120,7 +122,9 @@ class PlayerActivity : ComponentActivity() {
                     play(PlayQueue.index)
                     return
                 }
-                showOverlay(S.playbackError(error.errorCodeName), 8000)
+                // Message clair + OK pour réessayer (Retour pour revenir à la liste).
+                errorShown = true
+                showOverlay(playerErrorText(error) + "\n" + S.playerRetryHint, 600_000)
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -169,6 +173,7 @@ class PlayerActivity : ComponentActivity() {
         stopTimeshift()
         saveProgress()
         current = item
+        errorShown = false
         pausedAt = 0
         // Les épisodes sont mémorisés via leur série (au moment de l'ouvrir).
         if (item.type != ContentType.SERIES) prefs.addRecent(item.type, favoriteKey(item))
@@ -242,6 +247,12 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (errorShown && event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)
+        ) {
+            play(PlayQueue.index)
+            return true
+        }
         // En direct, haut/bas (ou CH+/CH-) changent de chaîne quand les commandes sont masquées.
         if (inTimeshift && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
             play(PlayQueue.index)
@@ -330,6 +341,24 @@ class PlayerActivity : ComponentActivity() {
             }
             else -> showOverlay(S.resumed, 2000)
         }
+    }
+
+    /** Explication de l'échec de lecture à partir de la réponse du serveur. */
+    private fun playerErrorText(error: PlaybackException): String {
+        var cause: Throwable? = error
+        while (cause != null) {
+            if (cause is HttpDataSource.InvalidResponseCodeException) {
+                return when (cause.responseCode) {
+                    401, 403 -> S.errAccessDenied
+                    404, 410 -> S.errChannelUnavailable
+                    429, 458, 509 -> S.errTooManyConnections
+                    else -> S.errLinkDead
+                }
+            }
+            if (cause is HttpDataSource.HttpDataSourceException) return S.errNoConnection
+            cause = cause.cause
+        }
+        return S.errChannelUnavailable
     }
 
     private fun stopTimeshift() {

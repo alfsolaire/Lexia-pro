@@ -2,6 +2,9 @@ package com.lexia.player.ui
 
 import com.lexia.player.i18n.S
 import androidx.compose.foundation.background
+import kotlinx.coroutines.CancellationException
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +39,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Unit) {
+fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Unit, onEditSource: () -> Unit) {
     val config = remember { prefs.load() }
     val accountName = remember { prefs.currentAccount?.name }
     var provider by remember { mutableStateOf(Session.provider) }
@@ -44,9 +47,19 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     val firstFocus = remember { FocusRequester() }
 
+    var sourceError by remember { mutableStateOf<String?>(null) }
+    val retryFocus = remember { FocusRequester() }
+
     LaunchedEffect(provider) {
         account = null
-        account = runCatching { provider?.accountInfo() }.getOrNull()
+        sourceError = null
+        try {
+            account = provider?.accountInfo()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            sourceError = errorText(e)
+        }
     }
 
     fun rebuild() {
@@ -82,10 +95,31 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
         } else {
             Spacer(Modifier.height(48.dp))
         }
+        sourceError?.let { message ->
+            // Abonnement terminé, lien hors service… : on l'explique et on propose de corriger.
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Danger.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                    .border(2.dp, Danger, RoundedCornerShape(12.dp))
+                    .padding(20.dp),
+            ) {
+                Text(S.sourceProblem, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(message, color = TextMain, fontSize = 17.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TvButton(S.retry, { rebuild() }, Modifier.focusRequester(retryFocus))
+                    TvButton(S.editSource, onEditSource)
+                }
+            }
+            LaunchedEffect(message) { runCatching { retryFocus.requestFocus() } }
+            Spacer(Modifier.height(20.dp))
+        }
+        val tileHeight = if (sourceError != null) 120.dp else 230.dp
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxWidth()) {
-            HomeTile(S.liveTv, "📺", Modifier.weight(1f).focusRequester(firstFocus)) { onOpen(ContentType.LIVE) }
-            HomeTile(S.movies, "🎬", Modifier.weight(1f)) { onOpen(ContentType.MOVIE) }
-            HomeTile(S.series, "🎞", Modifier.weight(1f)) { onOpen(ContentType.SERIES) }
+            HomeTile(S.liveTv, "📺", Modifier.weight(1f).height(tileHeight).focusRequester(firstFocus)) { onOpen(ContentType.LIVE) }
+            HomeTile(S.movies, "🎬", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.MOVIE) }
+            HomeTile(S.series, "🎞", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.SERIES) }
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -107,7 +141,7 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
 
 @Composable
 private fun HomeTile(title: String, emoji: String, modifier: Modifier, onClick: () -> Unit) {
-    FocusCard(onClick = onClick, modifier = modifier.height(230.dp)) {
+    FocusCard(onClick = onClick, modifier = modifier) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,

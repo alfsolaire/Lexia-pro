@@ -22,8 +22,8 @@ object Http {
     suspend fun <T> readLines(url: String, block: (Sequence<String>) -> T): T = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException(S.errHttp(response.code))
-            val body = response.body ?: throw IOException(S.errEmptyResponse)
+            if (!response.isSuccessful) throw IptvError.fromHttp(response.code)
+            val body = response.body ?: throw IptvError(IptvError.Kind.LINK_DEAD)
             body.charStream().buffered().useLines(block)
         }
     }
@@ -31,7 +31,7 @@ object Http {
     suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException(S.errHttp(response.code))
+            if (!response.isSuccessful) throw IptvError.fromHttp(response.code)
             response.body?.string().orEmpty()
         }
     }

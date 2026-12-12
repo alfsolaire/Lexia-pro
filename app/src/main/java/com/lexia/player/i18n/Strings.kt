@@ -116,6 +116,18 @@ interface Strings {
     val purchaseFailed: String
     val storeUnavailable: String
 
+    // Problèmes de source IPTV
+    val sourceProblem: String
+    fun errExpired(date: String?): String
+    val errDisabled: String
+    val errAccessDenied: String
+    val errLinkDead: String
+    val errTooManyConnections: String
+    val errNoConnection: String
+    val errChannelUnavailable: String
+    val editSource: String
+    val playerRetryHint: String
+
     // Lecteur
     val reconnecting: String
     fun playbackError(code: String): String

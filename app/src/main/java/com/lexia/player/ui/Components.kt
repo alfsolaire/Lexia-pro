@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +51,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.json.JSONException
+import com.lexia.player.data.IptvError
+import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import java.net.UnknownHostException
 
 /**
@@ -133,19 +139,29 @@ fun Loading(message: String = S.loading) {
 }
 
 @Composable
-fun ErrorMessage(message: String, onRetry: (() -> Unit)? = null) {
+fun ErrorMessage(
+    message: String,
+    onRetry: (() -> Unit)? = null,
+    onEditSource: (() -> Unit)? = null,
+    title: String = S.errorTitle,
+) {
     val focus = remember { FocusRequester() }
     Column(
         modifier = Modifier.fillMaxSize().padding(48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(S.errorTitle, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(message, color = Danger, fontSize = 18.sp, textAlign = TextAlign.Center)
-        if (onRetry != null) {
+        if (onRetry != null || onEditSource != null) {
             Spacer(Modifier.height(24.dp))
-            TvButton(S.retry, onRetry, Modifier.focusRequester(focus))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (onRetry != null) TvButton(S.retry, onRetry, Modifier.focusRequester(focus))
+                if (onEditSource != null) {
+                    TvButton(S.editSource, onEditSource, if (onRetry == null) Modifier.focusRequester(focus) else Modifier)
+                }
+            }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         }
     }
@@ -163,9 +179,18 @@ fun tvFieldColors() = OutlinedTextFieldDefaults.colors(
 )
 
 fun errorText(e: Throwable): String = when (e) {
-    is UnknownHostException -> S.errUnknownHost
-    is SocketTimeoutException -> S.errTimeout
-    is JSONException -> S.errBadResponse
+    is IptvError -> when (e.kind) {
+        IptvError.Kind.EXPIRED -> S.errExpired(
+            e.expiry?.takeIf { it > 0 }?.let { DateFormat.getDateInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it * 1000)) },
+        )
+        IptvError.Kind.DISABLED -> S.errDisabled
+        IptvError.Kind.ACCESS_DENIED -> S.errAccessDenied
+        IptvError.Kind.LINK_DEAD -> S.errLinkDead
+        IptvError.Kind.TOO_MANY_CONNECTIONS -> S.errTooManyConnections
+    }
+    is UnknownHostException, is ConnectException -> S.errNoConnection
+        is SocketTimeoutException -> S.errTimeout
+    is JSONException -> S.errLinkDead
     is IllegalArgumentException -> S.errInvalidAddress
     else -> e.message ?: e.javaClass.simpleName
 }

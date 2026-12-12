@@ -98,12 +98,14 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     prefs,
                     onOpen = { stack.add(Screen.Browse(it)) },
                     onAccounts = { stack.add(Screen.Accounts) },
+                    onEditSource = { stack.add(Screen.Login(blank = false)) },
                 )
                 is Screen.Browse -> BrowseScreen(
                     current.type, prefs, onPlay,
                     onOpenSeries = { stack.add(Screen.Series(it)) },
+                    onEditSource = { stack.add(Screen.Login(blank = false)) },
                 )
-                is Screen.Series -> SeriesScreen(current.series, prefs, onPlay)
+                is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
             }
         }
     }

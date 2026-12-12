@@ -35,9 +35,16 @@ class XtreamProvider(
 
     override suspend fun accountInfo(): AccountInfo {
         val json = JSONTokener(Http.get(api())).nextValue() as? JSONObject
-            ?: throw IOException(S.errInvalidServer)
-        val info = json.optJSONObject("user_info") ?: throw IOException(S.errInvalidServer)
-        if (info.optInt("auth", 1) == 0) throw IOException(S.errBadCredentials)
+            ?: throw IptvError(IptvError.Kind.LINK_DEAD)
+        val info = json.optJSONObject("user_info") ?: throw IptvError(IptvError.Kind.LINK_DEAD)
+        if (info.optInt("auth", 1) == 0) throw IptvError(IptvError.Kind.ACCESS_DENIED)
+        val expiry = info.str("exp_date")?.toLongOrNull()
+        val status = info.str("status")?.lowercase()
+        val expiredByDate = expiry != null && expiry > 0 && expiry * 1000 < System.currentTimeMillis()
+        when {
+            status == "expired" || expiredByDate -> throw IptvError(IptvError.Kind.EXPIRED, expiry)
+            status == "banned" || status == "disabled" -> throw IptvError(IptvError.Kind.DISABLED)
+        }
         return AccountInfo(
             username = info.optString("username", username),
             status = info.str("status"),
