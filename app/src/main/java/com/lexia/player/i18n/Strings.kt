@@ -189,5 +189,6 @@ val S: Strings
         "de" -> De
         "pt" -> Pt
         "ar" -> Ar
+        "pl" -> Pl
         else -> Fr
     }

@@ -9,7 +9,7 @@
     durée (*term*) **1 an** avec le SKU `com.alftv.pro.yearly`, prix **4,99 €**
   - **Accès à vie** : type *Entitlement*, SKU `com.alftv.pro.unlock`, titre « Accès à vie », prix **19,99 €**
 - **Appareils** : Fire TV uniquement (toutes générations récentes)
-- **Langues de l'application** : français, anglais, espagnol, italien, allemand, portugais, arabe
+- **Langues de l'application** : français, anglais, espagnol, italien, allemand, portugais, polonais, arabe
   (à déclarer dans la console ; une description par langue ci-dessous)
 - **Politique de confidentialité** : https://github.com/alfsolaire/Lexia-pro/blob/claude/fire-tv-application-nh4a6i/docs/privacy-policy.md
 - **E-mail de contact (support)** : tvpro@loyermalin.fr
@@ -146,6 +146,25 @@ Alf TV Pro IPTV مشغّل وسائط مصمَّم للاستخدام بجهاز
 مهم: Alf TV Pro IPTV مشغّل فقط. لا يحتوي على أي قنوات أو أفلام أو مسلسلات ولا يوفّرها.
 يلزمك اشتراك لدى مزوّد محتوى مرخَّص. الناشر غير مرتبط بأي مزوّد محتوى ولا يؤيّد بثّ المحتوى
 دون إذن أصحاب الحقوق.
+
+## Krótki opis (PL)
+Szybki i elegancki odtwarzacz IPTV dla Fire TV: Xtream Codes i M3U, przewodnik po programach, filmy, seriale i wznawianie odtwarzania.
+
+## Opis (PL)
+Alf TV Pro IPTV to odtwarzacz multimedialny zaprojektowany do obsługi pilotem Fire TV.
+
+Połącz własną subskrypcję (Xtream Codes lub listę M3U) i korzystaj z telewizji na żywo według kategorii z logotypami
+i wyszukiwarką, przewodnika po programach (teraz i następnie), filmów i seriali, wznawiania odtwarzania, ulubionych,
+ostatnio oglądanych kanałów, przypiętych kategorii, wielu kont i błyskawicznej zmiany kanałów.
+
+Szybkie logowanie kodem QR z telefonu i pauza w telewizji na żywo. Czytelne komunikaty, gdy subskrypcja wygasła
+lub link przestał działać.
+
+7 dni bezpłatnego okresu próbnego, potem subskrypcja roczna albo dożywotni dostęp za jednorazową opłatą.
+
+WAŻNE: Alf TV Pro IPTV jest wyłącznie odtwarzaczem. Nie zawiera ani nie dostarcza żadnych kanałów, filmów ani seriali.
+Potrzebujesz subskrypcji u autoryzowanego dostawcy treści. Wydawca nie jest powiązany z żadnym dostawcą treści
+i nie popiera rozpowszechniania treści bez zgody właścicieli praw.
 
 ## Visuels (dossier `store-assets/`)
 | Fichier | Usage dans la console Amazon |
