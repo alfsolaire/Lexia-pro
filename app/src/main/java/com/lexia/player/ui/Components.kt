@@ -207,7 +207,10 @@ fun errorInfo(e: Throwable): ErrorInfo = when (e) {
     }
     is SSLException, is CertificateException ->
         ErrorInfo(S.problemCertificate, S.actionCertificate, e.javaClass.simpleName)
-    is UnknownHostException, is ConnectException, is SocketTimeoutException, is NoRouteToHostException ->
+    // Le nom du serveur ne se résout pas : domaine disparu ou changé (ou pas d'Internet).
+    is UnknownHostException ->
+        ErrorInfo(S.problemHostNotFound, S.actionHostNotFound, "UnknownHostException" + (e.message?.let { ": $it" } ?: ""))
+    is ConnectException, is SocketTimeoutException, is NoRouteToHostException ->
         ErrorInfo(S.problemUnreachable, S.actionUnreachable, e.javaClass.simpleName)
     is JSONException -> ErrorInfo(S.problemNotPlaylist, S.actionNotPlaylist, "JSONException")
     is IllegalArgumentException -> ErrorInfo(S.errInvalidAddress, S.actionNotPlaylist, "IllegalArgumentException")

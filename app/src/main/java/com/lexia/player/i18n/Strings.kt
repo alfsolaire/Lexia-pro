@@ -126,6 +126,8 @@ interface Strings {
     val actionDisabled: String
     val problemUnreachable: String
     val actionUnreachable: String
+    val problemHostNotFound: String
+    val actionHostNotFound: String
     val problemNotFound: String
     val actionNotFound: String
     val problemTooMany: String

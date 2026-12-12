@@ -134,6 +134,8 @@ object Ar : Strings {
     override val actionDisabled = "تواصل مع مزوّدك لإعادة تفعيله."
     override val problemUnreachable = "الخادم لا يستجيب."
     override val actionUnreachable = "تحقّق من اتصال التلفاز بالإنترنت أو أعد المحاولة لاحقًا."
+    override val problemHostNotFound = "تعذّر العثور على عنوان الخادم."
+    override val actionHostNotFound = "تحقّق من الرابط أو اطلب العنوان المحدَّث من مزوّدك، ثم غيّر المصدر."
     override val problemNotFound = "الرابط غير موجود (معطّل أو تم تغييره)."
     override val actionNotFound = "اطلب الرابط الجديد من مزوّدك ثم غيّر المصدر."
     override val problemTooMany = "عدد كبير جدًا من الأجهزة متصل في الوقت نفسه."

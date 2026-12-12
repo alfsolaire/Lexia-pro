@@ -134,6 +134,8 @@ object Es : Strings {
     override val actionDisabled = "Ponte en contacto con tu proveedor para reactivarla."
     override val problemUnreachable = "El servidor no responde."
     override val actionUnreachable = "Comprueba la conexión a Internet de la TV o inténtalo más tarde."
+    override val problemHostNotFound = "No se encuentra la dirección del servidor."
+    override val actionHostNotFound = "Comprueba el enlace o pide la dirección actualizada a tu proveedor y cambia la fuente."
     override val problemNotFound = "Enlace no encontrado (caído o modificado)."
     override val actionNotFound = "Pide el nuevo enlace a tu proveedor y cambia la fuente."
     override val problemTooMany = "Demasiados dispositivos conectados a la vez."
