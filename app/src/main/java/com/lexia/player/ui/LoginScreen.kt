@@ -67,6 +67,12 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
     var errorCode by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val firstFocus = remember { FocusRequester() }
+    val fServer = remember { FocusRequester() }
+    val fUser = remember { FocusRequester() }
+    val fPass = remember { FocusRequester() }
+    val fM3u = remember { FocusRequester() }
+    val fName = remember { FocusRequester() }
+    val fConnect = remember { FocusRequester() }
     var received by remember { mutableStateOf<Pair<String, LoginConfig>?>(null) }
     val phoneServer = remember { PhoneLoginServer { n, cfg -> received = n to cfg } }
     var qrUrl by remember { mutableStateOf<String?>(null) }
@@ -177,14 +183,16 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
                 TvButton(S.m3uLink, { mode = LoginConfig.MODE_M3U }, selected = mode == LoginConfig.MODE_M3U)
             }
             Spacer(Modifier.height(12.dp))
-            Field(S.fieldAccountName, name, { name = it })
+            // Champ principal en premier, nom de compte (facultatif) en dernier : après la fermeture
+            // du clavier de la télécommande, le focus passe au champ suivant (touche « Suivant »).
             if (mode == LoginConfig.MODE_XTREAM) {
-                Field(S.fieldServer, server, { server = it }, KeyboardType.Uri)
-                Field(S.fieldUsername, username, { username = it })
-                Field(S.fieldPassword, password, { password = it }, isPassword = true)
+                Field(S.fieldServer, server, { server = it }, KeyboardType.Uri, focus = fServer, next = fUser)
+                Field(S.fieldUsername, username, { username = it }, focus = fUser, next = fPass)
+                Field(S.fieldPassword, password, { password = it }, isPassword = true, focus = fPass, next = fName)
             } else {
-                Field(S.fieldM3uUrl, m3uUrl, { m3uUrl = it }, KeyboardType.Uri)
+                Field(S.fieldM3uUrl, m3uUrl, { m3uUrl = it }, KeyboardType.Uri, focus = fM3u, next = fName)
             }
+            Field(S.fieldAccountName, name, { name = it }, focus = fName, next = fConnect)
             Spacer(Modifier.height(16.dp))
             if (loading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -193,7 +201,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
                     Text(S.connecting, color = TextDim, fontSize = 18.sp)
                 }
             } else {
-                TvButton(S.connect, { connect() })
+                TvButton(S.connect, { connect() }, Modifier.focusRequester(fConnect))
             }
             error?.let {
                 Spacer(Modifier.height(12.dp))
@@ -213,6 +221,8 @@ private fun Field(
     onChange: (String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
     isPassword: Boolean = false,
+    focus: FocusRequester? = null,
+    next: FocusRequester? = null,
 ) {
     val focusManager = LocalFocusManager.current
     OutlinedTextField(
@@ -225,8 +235,12 @@ private fun Field(
             keyboardType = if (isPassword) KeyboardType.Password else keyboardType,
             imeAction = ImeAction.Next,
         ),
-        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+        // « Suivant » sur le clavier : champ suivant désigné explicitement (pas de recherche géométrique).
+        keyboardActions = KeyboardActions(onNext = {
+            if (next == null || runCatching { next.requestFocus() }.isFailure) focusManager.moveFocus(FocusDirection.Down)
+        }),
         colors = tvFieldColors(),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+            .then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
     )
 }

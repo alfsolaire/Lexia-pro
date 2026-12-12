@@ -241,7 +241,7 @@ fun BrowseScreen(
                             Spacer(Modifier.width(16.dp))
                             EpgPanel(
                                 focusedChannel, if (showEpg) epg else emptyList(), showEpg,
-                                Modifier.width(340.dp).fillMaxHeight().padding(bottom = 20.dp),
+                                Modifier.width(300.dp).fillMaxHeight().padding(bottom = 20.dp),
                                 epgFailed,
                             )
                         }
@@ -272,7 +272,7 @@ private fun CategoryPanel(
 ) {
     val focusManager = LocalFocusManager.current
     val firstFocus = remember { FocusRequester() }
-    Column(Modifier.width(310.dp).fillMaxHeight().background(Panel).padding(16.dp)) {
+    Column(Modifier.width(270.dp).fillMaxHeight().background(Panel).padding(16.dp)) {
         Text(title, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
@@ -348,17 +348,17 @@ private fun ChannelList(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${index + 1}", color = TextDim, fontSize = 15.sp, modifier = Modifier.width(56.dp))
+                    Text("${index + 1}", color = TextDim, fontSize = 14.sp, modifier = Modifier.width(36.dp))
                     AsyncImage(
                         model = channel.logo,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(width = 64.dp, height = 40.dp),
+                        modifier = Modifier.size(width = 48.dp, height = 32.dp),
                     )
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(
-                        channel.name, color = TextMain, fontSize = 18.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        channel.name, color = TextMain, fontSize = 16.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     if (favoriteKey(channel) in favorites) Text("★", color = Accent, fontSize = 20.sp)
                 }
@@ -419,7 +419,7 @@ private fun EpgPanel(channel: Content?, epg: List<EpgEntry>?, hasGuide: Boolean,
             Text(S.previewHint, color = TextDim, fontSize = 15.sp)
             return@Column
         }
-        Text(channel.name, color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(channel.name, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(10.dp))
         val now = System.currentTimeMillis()
         val current = epg?.firstOrNull { it.start <= now && it.end > now }

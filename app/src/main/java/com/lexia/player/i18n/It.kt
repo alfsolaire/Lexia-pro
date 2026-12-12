@@ -65,7 +65,7 @@ object It : Strings {
     override val sortServer = "Ordine: del server"
     override val pinHint = "☰ su una categoria: fissarla in alto"
     override val previewHint = "Posizionati su un canale per vederne l'anteprima e la programmazione."
-    override val guideXtreamOnly = "Guida TV disponibile con gli account Xtream Codes."
+    override val guideXtreamOnly = "Nessuna guida TV per questa sorgente."
     override val loadingGuide = "Caricamento della programmazione…"
     override val noGuide = "Il fornitore non offre la programmazione per questo canale."
     override val now = "IN ONDA"

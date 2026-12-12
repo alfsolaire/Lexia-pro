@@ -65,7 +65,7 @@ object Ar : Strings {
     override val sortServer = "الترتيب: حسب الخادم"
     override val pinHint = "☰ على فئة: تثبيتها في الأعلى"
     override val previewHint = "انتقل إلى قناة لرؤية معاينتها وبرامجها."
-    override val guideXtreamOnly = "دليل البرامج متاح مع حسابات Xtream Codes."
+    override val guideXtreamOnly = "لا يوجد دليل برامج لهذا المصدر."
     override val loadingGuide = "جارٍ تحميل البرامج…"
     override val noGuide = "لا يوفّر المزوّد دليل برامج لهذه القناة."
     override val now = "الآن"
