@@ -17,7 +17,7 @@ import java.io.IOException
 /**
  * Mises à jour automatiques de la version installée directement (Downloader) :
  * la CI publie version.json à côté de l'APK dans la release « latest ».
- * La version Amazon n'en a pas : c'est l'Appstore qui la met à jour.
+ * La version Amazon a son propre Updater, vide (src/amazon).
  */
 object Updater {
     private const val BASE = "https://github.com/alfsolaire/Lexia-pro/releases/latest/download/"
