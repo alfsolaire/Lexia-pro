@@ -35,6 +35,12 @@ jobs:
         run: |
           cp app/build/outputs/apk/direct/release/app-direct-release.apk LexiaPlayer.apk
           cp app/build/outputs/apk/amazon/release/app-amazon-release.apk AlfTVPro-amazon.apk
+      - name: Write version.json (mises à jour automatiques)
+        run: |
+          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "{\"versionCode\": $CODE, \"versionName\": \"$NAME\"}" > version.json
+          cat version.json
       - uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -56,3 +62,4 @@ jobs:
           files: |
             LexiaPlayer.apk
             AlfTVPro-amazon.apk
+            version.json

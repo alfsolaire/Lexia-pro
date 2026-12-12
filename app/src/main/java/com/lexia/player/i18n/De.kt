@@ -135,4 +135,10 @@ object De : Strings {
     override val errChannelUnavailable = "Dieser Sender funktioniert gerade nicht. Versuche einen anderen Sender."
     override val editSource = "Quelle ändern"
     override val playerRetryHint = "OK: erneut versuchen   ·   Zurück: zur Liste"
+
+    override fun updateAvailable(version: String) = "Update verfügbar: Version $version"
+    override val updateNow = "Aktualisieren"
+    override fun updateDownloading(percent: Int) = "Update wird heruntergeladen… $percent %"
+    override val updateFailed = "Das Update ist fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+    override val updateAllowInstall = "Erlaube Alf TV Pro, Apps zu installieren (in der gerade geöffneten Einstellung), komm zurück und drücke erneut auf Aktualisieren."
 }

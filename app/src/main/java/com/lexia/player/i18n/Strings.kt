@@ -128,6 +128,13 @@ interface Strings {
     val editSource: String
     val playerRetryHint: String
 
+    // Mises à jour automatiques
+    fun updateAvailable(version: String): String
+    val updateNow: String
+    fun updateDownloading(percent: Int): String
+    val updateFailed: String
+    val updateAllowInstall: String
+
     // Lecteur
     val reconnecting: String
     fun playbackError(code: String): String

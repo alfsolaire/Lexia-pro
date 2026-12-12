@@ -2,6 +2,10 @@ package com.lexia.player.ui
 
 import com.lexia.player.i18n.S
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import com.lexia.player.data.Updater
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
@@ -48,6 +52,35 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
     val firstFocus = remember { FocusRequester() }
 
     var sourceError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var update by remember { mutableStateOf<Updater.Release?>(null) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updating by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { update = Updater.check() }
+
+    fun startUpdate() {
+        if (updating) return
+        if (!Updater.canInstall(context)) {
+            updateStatus = S.updateAllowInstall
+            Updater.openInstallPermission(context)
+            return
+        }
+        updating = true
+        scope.launch {
+            try {
+                val apk = Updater.download(context) { updateStatus = S.updateDownloading(it) }
+                updateStatus = null
+                Updater.install(context, apk)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateStatus = S.updateFailed
+            } finally {
+                updating = false
+            }
+        }
+    }
     val retryFocus = remember { FocusRequester() }
 
     LaunchedEffect(provider) {
@@ -94,6 +127,23 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
             Spacer(Modifier.height(24.dp))
         } else {
             Spacer(Modifier.height(48.dp))
+        }
+        update?.let { release ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Accent.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                    .border(2.dp, Accent, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(S.updateAvailable(release.versionName), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    updateStatus?.let { Text(it, color = TextDim, fontSize = 14.sp) }
+                }
+                Spacer(Modifier.width(16.dp))
+                TvButton(S.updateNow, { startUpdate() })
+            }
+            Spacer(Modifier.height(16.dp))
         }
         sourceError?.let { message ->
             // Abonnement terminé, lien hors service… : on l'explique et on propose de corriger.
