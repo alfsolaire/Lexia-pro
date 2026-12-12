@@ -157,6 +157,7 @@ object Fr : Strings {
 
     override fun updateAvailable(version: String) = "Mise à jour disponible : version $version"
     override val updateNow = "Mettre à jour"
+    override fun versionLabel(version: String) = "Version $version"
     override fun updateDownloading(percent: Int) = "Téléchargement de la mise à jour… $percent %"
     override val updateFailed = "La mise à jour a échoué. Vérifiez la connexion et réessayez."
     override val updateAllowInstall = "Autorisez Alf TV Pro à installer des applications (réglage qui vient de s'ouvrir), puis revenez et appuyez de nouveau sur Mettre à jour."

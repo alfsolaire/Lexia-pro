@@ -150,6 +150,7 @@ interface Strings {
     // Mises à jour automatiques
     fun updateAvailable(version: String): String
     val updateNow: String
+    fun versionLabel(version: String): String
     fun updateDownloading(percent: Int): String
     val updateFailed: String
     val updateAllowInstall: String

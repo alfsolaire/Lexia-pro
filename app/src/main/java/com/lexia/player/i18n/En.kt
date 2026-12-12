@@ -157,6 +157,7 @@ object En : Strings {
 
     override fun updateAvailable(version: String) = "Update available: version $version"
     override val updateNow = "Update"
+    override fun versionLabel(version: String) = "Version $version"
     override fun updateDownloading(percent: Int) = "Downloading the update… $percent%"
     override val updateFailed = "The update failed. Check the connection and try again."
     override val updateAllowInstall = "Allow Alf TV Pro to install apps (in the setting that just opened), then come back and press Update again."

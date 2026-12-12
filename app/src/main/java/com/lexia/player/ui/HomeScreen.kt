@@ -1,6 +1,7 @@
 package com.lexia.player.ui
 
 import com.lexia.player.i18n.S
+import com.lexia.player.BuildConfig
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import com.lexia.player.data.Updater
@@ -174,7 +175,7 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
             HomeTile(S.series, "🎞", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.SERIES) }
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
             if (config?.mode == LoginConfig.MODE_XTREAM) {
                 val label = if (liveFormat == "m3u8") "HLS (m3u8)" else "MPEG-TS"
                 TvButton(S.liveFormat(label), {
@@ -185,6 +186,13 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
             }
             TvButton(S.refreshLists, { rebuild() })
             TvButton(S.accounts, onAccounts)
+            Spacer(Modifier.weight(1f))
+            Text(
+                S.versionLabel(BuildConfig.VERSION_NAME),
+                color = TextDim.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
         }
     }
 

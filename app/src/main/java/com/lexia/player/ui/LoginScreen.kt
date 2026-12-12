@@ -1,6 +1,7 @@
 package com.lexia.player.ui
 
 import com.lexia.player.i18n.S
+import com.lexia.player.BuildConfig
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -160,6 +161,8 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
                 color = TextDim,
                 fontSize = 13.sp,
             )
+            Spacer(Modifier.height(6.dp))
+            Text(S.versionLabel(BuildConfig.VERSION_NAME), color = TextDim.copy(alpha = 0.7f), fontSize = 12.sp)
         }
         Column(
             modifier = Modifier.weight(1.2f).fillMaxHeight(),
