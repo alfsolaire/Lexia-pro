@@ -34,16 +34,21 @@ class XtreamProvider(
     }
 
     override suspend fun accountInfo(): AccountInfo {
-        val json = JSONTokener(Http.get(api())).nextValue() as? JSONObject
-            ?: throw IptvError(IptvError.Kind.LINK_DEAD)
-        val info = json.optJSONObject("user_info") ?: throw IptvError(IptvError.Kind.LINK_DEAD)
-        if (info.optInt("auth", 1) == 0) throw IptvError(IptvError.Kind.ACCESS_DENIED)
+        val text = Http.get(api())
+        if (text.isBlank()) throw IptvError(IptvError.Kind.NOT_PLAYLIST, "player_api: empty")
+        val json = runCatching { JSONTokener(text).nextValue() }.getOrNull() as? JSONObject
+            ?: throw IptvError(IptvError.Kind.NOT_PLAYLIST, "player_api: not JSON")
+        val info = json.optJSONObject("user_info")
+            ?: throw IptvError(IptvError.Kind.NOT_PLAYLIST, "player_api: no user_info")
+        if (info.optInt("auth", 1) == 0) throw IptvError(IptvError.Kind.ACCESS_DENIED, "user_info.auth=0")
         val expiry = info.str("exp_date")?.toLongOrNull()
         val status = info.str("status")?.lowercase()
         val expiredByDate = expiry != null && expiry > 0 && expiry * 1000 < System.currentTimeMillis()
         when {
-            status == "expired" || expiredByDate -> throw IptvError(IptvError.Kind.EXPIRED, expiry)
-            status == "banned" || status == "disabled" -> throw IptvError(IptvError.Kind.DISABLED)
+            status == "expired" || expiredByDate ->
+                throw IptvError(IptvError.Kind.EXPIRED, "user_info.status=${info.str("status") ?: "?"}, exp_date=${expiry ?: "?"}", expiry)
+            status != null && status != "active" && status != "trial" ->
+                throw IptvError(IptvError.Kind.DISABLED, "user_info.status=${info.str("status")}")
         }
         return AccountInfo(
             username = info.optString("username", username),
@@ -135,7 +140,8 @@ class XtreamProvider(
     }
 
     private suspend fun fetchEpg(action: String, extra: String): List<EpgEntry> {
-        val json = runCatching { JSONTokener(Http.get(api(action, extra))).nextValue() as? JSONObject }.getOrNull()
+        val json = runCatching { JSONTokener(Http.get(api(action, extra))).nextValue() as? JSONObject }
+            .getOrElse { if (it is IOException) throw it else null }
             ?: return emptyList()
         return json.optJSONArray("epg_listings")?.objects().orEmpty().mapNotNull { e ->
             val start = e.str("start_timestamp")?.toLongOrNull()?.times(1000) ?: parseEpgDate(e.str("start"))

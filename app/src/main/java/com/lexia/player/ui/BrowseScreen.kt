@@ -91,7 +91,7 @@ fun BrowseScreen(
     val provider = Session.provider ?: return
     var categories by remember { mutableStateOf<List<Category>?>(null) }
     var items by remember { mutableStateOf<List<Content>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<ErrorInfo?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf(ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -104,17 +104,21 @@ fun BrowseScreen(
     val showEpg = type == ContentType.LIVE && provider is XtreamProvider
     var focusedChannel by remember { mutableStateOf<Content?>(null) }
     var epg by remember { mutableStateOf<List<EpgEntry>?>(null) }
+    var epgFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(focusedChannel) {
         epg = null
         val channel = focusedChannel ?: return@LaunchedEffect
         if (!showEpg) return@LaunchedEffect
         delay(350) // évite de solliciter le serveur pendant un défilement rapide
+        epgFailed = false
         epg = try {
             provider.shortEpg(channel)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // Seul le guide échoue : la liste reste utilisable, avec un avertissement discret.
+            epgFailed = true
             emptyList()
         }
     }
@@ -129,7 +133,7 @@ fun BrowseScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = errorText(e)
+            error = errorInfo(e)
         }
     }
 
@@ -141,7 +145,7 @@ fun BrowseScreen(
 
     val cats = categories
     when {
-        error != null -> ErrorMessage(error.orEmpty(), { reloadKey++ }, onEditSource, S.sourceProblem)
+        error != null -> error?.let { ErrorMessage("${it.problem}\n${it.action}", { reloadKey++ }, onEditSource, S.sourceProblem, it.code) }
         cats == null -> Loading(S.loadingTitle(title))
         else -> {
             val counts = remember(items) { items.groupingBy { it.categoryId }.eachCount() }
@@ -238,6 +242,7 @@ fun BrowseScreen(
                             EpgPanel(
                                 focusedChannel, if (showEpg) epg else emptyList(), showEpg,
                                 Modifier.width(340.dp).fillMaxHeight().padding(bottom = 20.dp),
+                                epgFailed,
                             )
                         }
                     } else {
@@ -406,7 +411,7 @@ private fun PosterGrid(
 }
 
 @Composable
-private fun EpgPanel(channel: Content?, epg: List<EpgEntry>?, hasGuide: Boolean, modifier: Modifier) {
+private fun EpgPanel(channel: Content?, epg: List<EpgEntry>?, hasGuide: Boolean, modifier: Modifier, epgFailed: Boolean = false) {
     Column(modifier.background(Panel, RoundedCornerShape(10.dp)).padding(14.dp)) {
         LivePreview(channel, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
         Spacer(Modifier.height(10.dp))
@@ -423,7 +428,7 @@ private fun EpgPanel(channel: Content?, epg: List<EpgEntry>?, hasGuide: Boolean,
             !hasGuide -> Text(S.guideXtreamOnly, color = TextDim, fontSize = 14.sp)
             epg == null -> Text(S.loadingGuide, color = TextDim, fontSize = 14.sp)
             current == null && next == null ->
-                Text(S.noGuide, color = TextDim, fontSize = 14.sp)
+                Text(if (epgFailed) S.epgUnavailable else S.noGuide, color = TextDim, fontSize = 14.sp)
             else -> {
                 current?.let {
                     Text("${S.now}  ·  ${timeRange(it)}", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)

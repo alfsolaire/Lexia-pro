@@ -63,6 +63,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
     var m3uUrl by rememberSaveable { mutableStateOf(saved?.config?.m3uUrl.orEmpty()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var errorCode by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val firstFocus = remember { FocusRequester() }
     var received by remember { mutableStateOf<Pair<String, LoginConfig>?>(null) }
@@ -87,6 +88,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
         }
         loading = true
         error = null
+        errorCode = null
         scope.launch {
             try {
                 val provider = Session.build(config, prefs)
@@ -97,7 +99,9 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = errorText(e)
+                val info = errorInfo(e)
+                error = "${info.problem}\n${info.action}"
+                errorCode = info.code
             } finally {
                 loading = false
             }
@@ -190,6 +194,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
             error?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = Danger, fontSize = 16.sp)
+                errorCode?.let { code -> Text(S.technicalCode(code), color = TextDim, fontSize = 12.sp) }
             }
         }
     }

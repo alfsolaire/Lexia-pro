@@ -51,7 +51,7 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     val firstFocus = remember { FocusRequester() }
 
-    var sourceError by remember { mutableStateOf<String?>(null) }
+    var sourceError by remember { mutableStateOf<ErrorInfo?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var update by remember { mutableStateOf<Updater.Release?>(null) }
@@ -91,7 +91,7 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            sourceError = errorText(e)
+            sourceError = errorInfo(e)
         }
     }
 
@@ -145,7 +145,7 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
             }
             Spacer(Modifier.height(16.dp))
         }
-        sourceError?.let { message ->
+        sourceError?.let { info ->
             // Abonnement terminé, lien hors service… : on l'explique et on propose de corriger.
             Column(
                 Modifier.fillMaxWidth()
@@ -155,14 +155,16 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
             ) {
                 Text(S.sourceProblem, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
-                Text(message, color = TextMain, fontSize = 17.sp)
+                Text(info.problem, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(info.action, color = TextMain, fontSize = 16.sp)
+                Text(S.technicalCode(info.code), color = TextDim, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TvButton(S.retry, { rebuild() }, Modifier.focusRequester(retryFocus))
                     TvButton(S.editSource, onEditSource)
                 }
             }
-            LaunchedEffect(message) { runCatching { retryFocus.requestFocus() } }
+            LaunchedEffect(info) { runCatching { retryFocus.requestFocus() } }
             Spacer(Modifier.height(20.dp))
         }
         val tileHeight = if (sourceError != null) 120.dp else 230.dp

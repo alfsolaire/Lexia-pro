@@ -31,6 +31,7 @@ import com.lexia.player.data.ContentType
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
+import com.lexia.player.ui.ErrorInfo
 import com.lexia.player.ui.timeRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -346,19 +347,29 @@ class PlayerActivity : ComponentActivity() {
     /** Explication de l'échec de lecture à partir de la réponse du serveur. */
     private fun playerErrorText(error: PlaybackException): String {
         var cause: Throwable? = error
+        var info = ErrorInfo(S.problemChannel, S.actionChannel, error.errorCodeName)
         while (cause != null) {
             if (cause is HttpDataSource.InvalidResponseCodeException) {
-                return when (cause.responseCode) {
-                    401, 403 -> S.errAccessDenied
-                    404, 410 -> S.errChannelUnavailable
-                    429, 458, 509 -> S.errTooManyConnections
-                    else -> S.errLinkDead
+                val code = "HTTP ${cause.responseCode}"
+                info = when (cause.responseCode) {
+                    401, 403 -> ErrorInfo(S.problemDenied, S.actionDenied, code)
+                    404, 410 -> ErrorInfo(S.problemChannel, S.actionChannel, code)
+                    429, 458, 509 -> ErrorInfo(S.problemTooMany, S.actionTooMany, code)
+                    else -> ErrorInfo(S.problemServerError, S.actionServerError, code)
                 }
+                break
             }
-            if (cause is HttpDataSource.HttpDataSourceException) return S.errNoConnection
+            if (cause is javax.net.ssl.SSLException) {
+                info = ErrorInfo(S.problemCertificate, S.actionCertificate, cause.javaClass.simpleName)
+                break
+            }
+            if (cause is HttpDataSource.HttpDataSourceException) {
+                info = ErrorInfo(S.problemUnreachable, S.actionUnreachable, error.errorCodeName)
+                break
+            }
             cause = cause.cause
         }
-        return S.errChannelUnavailable
+        return "${info.problem}\n${info.action}\n${S.technicalCode(info.code)}"
     }
 
     private fun stopTimeshift() {

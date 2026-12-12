@@ -23,7 +23,7 @@ object Http {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IptvError.fromHttp(response.code)
-            val body = response.body ?: throw IptvError(IptvError.Kind.LINK_DEAD)
+            val body = response.body ?: throw IptvError(IptvError.Kind.NOT_PLAYLIST, "empty body")
             body.charStream().buffered().useLines(block)
         }
     }

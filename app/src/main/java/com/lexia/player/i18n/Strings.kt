@@ -118,13 +118,30 @@ interface Strings {
 
     // Problèmes de source IPTV
     val sourceProblem: String
-    fun errExpired(date: String?): String
-    val errDisabled: String
-    val errAccessDenied: String
-    val errLinkDead: String
-    val errTooManyConnections: String
-    val errNoConnection: String
-    val errChannelUnavailable: String
+    fun problemExpired(date: String?): String
+    val actionExpired: String
+    val problemDenied: String
+    val actionDenied: String
+    val problemDisabled: String
+    val actionDisabled: String
+    val problemUnreachable: String
+    val actionUnreachable: String
+    val problemNotFound: String
+    val actionNotFound: String
+    val problemTooMany: String
+    val actionTooMany: String
+    val problemNotPlaylist: String
+    val actionNotPlaylist: String
+    val problemEmpty: String
+    val actionEmpty: String
+    val problemCertificate: String
+    val actionCertificate: String
+    val problemServerError: String
+    val actionServerError: String
+    val problemChannel: String
+    val actionChannel: String
+    val epgUnavailable: String
+    fun technicalCode(code: String): String
     val editSource: String
     val playerRetryHint: String
 

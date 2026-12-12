@@ -50,7 +50,7 @@ fun SeriesScreen(series: Content, prefs: Prefs, onPlay: (List<Content>, Int) -> 
     val resumeTick = rememberResumeTick()
     val progress = remember(resumeTick) { prefs.resumeProgress() }
     var details by remember { mutableStateOf<SeriesDetails?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<ErrorInfo?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var season by rememberSaveable { mutableIntStateOf(-1) }
 
@@ -63,13 +63,13 @@ fun SeriesScreen(series: Content, prefs: Prefs, onPlay: (List<Content>, Int) -> 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = errorText(e)
+            error = errorInfo(e)
         }
     }
 
     val d = details
     when {
-        error != null -> ErrorMessage(error.orEmpty(), { reloadKey++ }, onEditSource, S.sourceProblem)
+        error != null -> error?.let { ErrorMessage("${it.problem}\n${it.action}", { reloadKey++ }, onEditSource, S.sourceProblem, it.code) }
         d == null -> Loading(S.loadingSeries)
         else -> Row(Modifier.fillMaxSize().background(Bg)) {
             val firstFocus = remember { FocusRequester() }

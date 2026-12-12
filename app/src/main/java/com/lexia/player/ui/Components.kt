@@ -53,6 +53,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.json.JSONException
 import com.lexia.player.data.IptvError
 import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
 import java.net.SocketTimeoutException
 import java.text.DateFormat
 import java.util.Date
@@ -144,6 +147,7 @@ fun ErrorMessage(
     onRetry: (() -> Unit)? = null,
     onEditSource: (() -> Unit)? = null,
     title: String = S.errorTitle,
+    code: String? = null,
 ) {
     val focus = remember { FocusRequester() }
     Column(
@@ -154,6 +158,10 @@ fun ErrorMessage(
         Text(title, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(message, color = Danger, fontSize = 18.sp, textAlign = TextAlign.Center)
+        code?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(S.technicalCode(it), color = TextDim, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
         if (onRetry != null || onEditSource != null) {
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -178,22 +186,36 @@ fun tvFieldColors() = OutlinedTextFieldDefaults.colors(
     cursorColor = Accent,
 )
 
-fun errorText(e: Throwable): String = when (e) {
+/** Erreur expliquée : le problème, puis quoi faire, et un code technique affiché en petit. */
+data class ErrorInfo(val problem: String, val action: String, val code: String)
+
+private fun formatExpiry(seconds: Long?): String? =
+    seconds?.takeIf { it > 0 }?.let { DateFormat.getDateInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it * 1000)) }
+
+fun errorInfo(e: Throwable): ErrorInfo = when (e) {
     is IptvError -> when (e.kind) {
-        IptvError.Kind.EXPIRED -> S.errExpired(
-            e.expiry?.takeIf { it > 0 }?.let { DateFormat.getDateInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it * 1000)) },
-        )
-        IptvError.Kind.DISABLED -> S.errDisabled
-        IptvError.Kind.ACCESS_DENIED -> S.errAccessDenied
-        IptvError.Kind.LINK_DEAD -> S.errLinkDead
-        IptvError.Kind.TOO_MANY_CONNECTIONS -> S.errTooManyConnections
+        IptvError.Kind.EXPIRED -> ErrorInfo(S.problemExpired(formatExpiry(e.expiry)), S.actionExpired, e.detail)
+        IptvError.Kind.ACCESS_DENIED -> ErrorInfo(S.problemDenied, S.actionDenied, e.detail)
+        IptvError.Kind.DISABLED -> ErrorInfo(S.problemDisabled, S.actionDisabled, e.detail)
+        IptvError.Kind.UNREACHABLE -> ErrorInfo(S.problemUnreachable, S.actionUnreachable, e.detail)
+        IptvError.Kind.NOT_FOUND -> ErrorInfo(S.problemNotFound, S.actionNotFound, e.detail)
+        IptvError.Kind.TOO_MANY_CONNECTIONS -> ErrorInfo(S.problemTooMany, S.actionTooMany, e.detail)
+        IptvError.Kind.NOT_PLAYLIST -> ErrorInfo(S.problemNotPlaylist, S.actionNotPlaylist, e.detail)
+        IptvError.Kind.EMPTY -> ErrorInfo(S.problemEmpty, S.actionEmpty, e.detail)
+        IptvError.Kind.CERTIFICATE -> ErrorInfo(S.problemCertificate, S.actionCertificate, e.detail)
+        IptvError.Kind.SERVER_ERROR -> ErrorInfo(S.problemServerError, S.actionServerError, e.detail)
     }
-    is UnknownHostException, is ConnectException -> S.errNoConnection
-        is SocketTimeoutException -> S.errTimeout
-    is JSONException -> S.errLinkDead
-    is IllegalArgumentException -> S.errInvalidAddress
-    else -> e.message ?: e.javaClass.simpleName
+    is SSLException, is CertificateException ->
+        ErrorInfo(S.problemCertificate, S.actionCertificate, e.javaClass.simpleName)
+    is UnknownHostException, is ConnectException, is SocketTimeoutException, is NoRouteToHostException ->
+        ErrorInfo(S.problemUnreachable, S.actionUnreachable, e.javaClass.simpleName)
+    is JSONException -> ErrorInfo(S.problemNotPlaylist, S.actionNotPlaylist, "JSONException")
+    is IllegalArgumentException -> ErrorInfo(S.errInvalidAddress, S.actionNotPlaylist, "IllegalArgumentException")
+    else -> ErrorInfo(S.problemServerError, S.actionServerError, e.javaClass.simpleName + (e.message?.let { ": $it" } ?: ""))
 }
+
+/** Version texte sur deux lignes (problème, puis quoi faire) suivie du code technique. */
+fun errorText(e: Throwable): String = errorInfo(e).let { "${it.problem}\n${it.action}\n${S.technicalCode(it.code)}" }
 
 /** Change de valeur à chaque retour sur l'écran (ex. après la lecture d'une vidéo), pour relire l'historique. */
 @Composable

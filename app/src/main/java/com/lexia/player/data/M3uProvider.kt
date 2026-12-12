@@ -12,10 +12,7 @@ class M3uProvider(private val url: String) : IptvProvider {
     private var entries: List<Content>? = null
 
     private suspend fun all(): List<Content> = mutex.withLock {
-        entries ?: Http.readLines(url) { parse(it) }.also {
-            if (it.isEmpty()) throw IptvError(IptvError.Kind.LINK_DEAD)
-            entries = it
-        }
+        entries ?: Http.readLines(url) { parseChecked(it) }.also { entries = it }
     }
 
     override suspend fun accountInfo(): AccountInfo {
@@ -35,6 +32,19 @@ class M3uProvider(private val url: String) : IptvProvider {
         private val ATTR = Regex("""([\w-]+)="([^"]*)"""")
 
         fun parse(text: String): List<Content> = parse(text.lineSequence())
+
+        /** Comme [parse], mais signale une réponse qui n'est pas une playlist M3U, ou une playlist vide. */
+        fun parseChecked(lines: Sequence<String>): List<Content> {
+            var header = false
+            val checked = lines.onEach { line ->
+                val t = line.trim()
+                if (t.startsWith("#EXTM3U", ignoreCase = true) || t.startsWith("#EXTINF", ignoreCase = true)) header = true
+            }
+            val items = parse(checked)
+            if (!header) throw IptvError(IptvError.Kind.NOT_PLAYLIST, "no #EXTM3U")
+            if (items.isEmpty()) throw IptvError(IptvError.Kind.EMPTY, "0 entries")
+            return items
+        }
 
         fun parse(lines: Sequence<String>): List<Content> {
             val out = ArrayList<Content>()
