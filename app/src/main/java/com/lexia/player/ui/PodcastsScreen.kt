@@ -50,6 +50,7 @@ import com.lexia.player.data.PodcastFeeds
 import com.lexia.player.data.Prefs
 import com.lexia.player.i18n.S
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val SUBS = "subs"
@@ -71,6 +72,10 @@ fun PodcastsScreen(prefs: Prefs, onOpen: (Podcast) -> Unit) {
     val scope = rememberCoroutineScope()
     val resumeTick = rememberResumeTick()
     val firstFocus = remember { FocusRequester() }
+    val gridFocus = remember { FocusRequester() }
+    // Après « Réessayer », le bouton disparaît pendant le rechargement : on remet ensuite
+    // le focus sur la liste des podcasts au lieu de le laisser retomber sur « Mes abonnements ».
+    var focusListAfterLoad by remember { mutableStateOf(false) }
 
     val sections = remember {
         listOf(SUBS to S.myPodcasts, TRENDING to S.podcastTrending, SEARCH to "🔍 " + S.podcastSearch, ADD to S.addRssFeed) +
@@ -180,7 +185,10 @@ fun PodcastsScreen(prefs: Prefs, onOpen: (Podcast) -> Unit) {
             val list = podcasts
             val err = error
             when {
-                err != null -> ErrorMessage("${err.problem}\n${err.action}", { reloadKey++ }, null, S.errorTitle, err.code)
+                err != null -> ErrorMessage("${err.problem}\n${err.action}", {
+                    focusListAfterLoad = true
+                    reloadKey++
+                }, null, S.errorTitle, err.code)
                 list == null -> Loading(S.loadingPodcasts)
                 list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -199,8 +207,11 @@ fun PodcastsScreen(prefs: Prefs, onOpen: (Podcast) -> Unit) {
                     contentPadding = PaddingValues(10.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(list) { _, podcast ->
-                        FocusCard(onClick = { onOpen(podcast) }) {
+                    itemsIndexed(list) { index, podcast ->
+                        FocusCard(
+                            onClick = { onOpen(podcast) },
+                            modifier = if (index == 0) Modifier.focusRequester(gridFocus) else Modifier,
+                        ) {
                             Column {
                                 AsyncImage(
                                     model = podcast.artwork,
@@ -224,4 +235,14 @@ fun PodcastsScreen(prefs: Prefs, onOpen: (Podcast) -> Unit) {
         }
     }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    LaunchedEffect(podcasts, error) {
+        if (!focusListAfterLoad || podcasts == null) return@LaunchedEffect
+        focusListAfterLoad = false
+        if (error == null && podcasts?.isNotEmpty() == true) {
+            delay(50) // laisse la grille se composer
+            runCatching { gridFocus.requestFocus() }
+        } else {
+            runCatching { firstFocus.requestFocus() }
+        }
+    }
 }
