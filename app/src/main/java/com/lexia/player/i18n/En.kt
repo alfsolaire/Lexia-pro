@@ -161,4 +161,21 @@ object En : Strings {
     override fun updateDownloading(percent: Int) = "Downloading the update… $percent%"
     override val updateFailed = "The update failed. Check the connection and try again."
     override val updateAllowInstall = "Allow Alf TV Pro to install apps (in the setting that just opened), then come back and press Update again."
+
+    override val podcasts = "Podcasts"
+    override val myPodcasts = "⭐ My subscriptions"
+    override val podcastTrending = "🔥 Trending"
+    override val podcastCategories = listOf("News", "Comedy", "Society & Culture", "Business", "History", "True Crime", "Sports", "Health & Fitness", "Education", "Technology", "Kids & Family", "Arts")
+    override val podcastSearch = "Search podcasts"
+    override val addRssFeed = "+ Add an RSS feed"
+    override val rssUrl = "RSS feed address"
+    override val addButton = "Add"
+    override val subscribe = "Subscribe"
+    override val unsubscribe = "Unsubscribe"
+    override val noSubscriptions = "No subscriptions yet: pick a podcast from Trending or a category."
+    override val noPodcastResults = "No podcasts found."
+    override fun podcastEpisodes(count: Int) = "$count episodes"
+    override val listenedMark = "✓ played"
+    override fun podcastSpeed(label: String) = "Speed ×$label"
+    override val loadingPodcasts = "Loading podcasts…"
 }

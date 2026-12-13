@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
+import com.lexia.player.data.Podcast
 import com.lexia.player.data.ContentType
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
@@ -27,6 +28,8 @@ import com.lexia.player.ui.BrowseScreen
 import com.lexia.player.ui.HomeScreen
 import com.lexia.player.ui.LexiaTheme
 import com.lexia.player.ui.LoginScreen
+import com.lexia.player.ui.PodcastDetailScreen
+import com.lexia.player.ui.PodcastsScreen
 import com.lexia.player.ui.PaywallScreen
 import com.lexia.player.ui.SeriesScreen
 
@@ -38,6 +41,8 @@ private sealed interface Screen {
     data object Home : Screen { override val key = "home" }
     data class Browse(val type: ContentType) : Screen { override val key get() = "browse-$type" }
     data class Series(val series: Content) : Screen { override val key get() = "series-${series.id}" }
+    data object Podcasts : Screen { override val key = "podcasts" }
+    data class PodcastDetail(val podcast: Podcast) : Screen { override val key get() = "podcast-${podcast.feedUrl}" }
 }
 
 class MainActivity : ComponentActivity() {
@@ -99,6 +104,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onOpen = { stack.add(Screen.Browse(it)) },
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
+                    onPodcasts = { stack.add(Screen.Podcasts) },
                 )
                 is Screen.Browse -> BrowseScreen(
                     current.type, prefs, onPlay,
@@ -106,6 +112,8 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
                 )
                 is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
+                Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }
+                is Screen.PodcastDetail -> PodcastDetailScreen(current.podcast, prefs, onPlay)
             }
         }
     }

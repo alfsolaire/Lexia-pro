@@ -25,6 +25,8 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.ContentType
@@ -65,6 +67,13 @@ class PlayerActivity : ComponentActivity() {
 
     private val isLive: Boolean
         get() = PlayQueue.items.getOrNull(PlayQueue.index)?.type == ContentType.LIVE
+
+    private val isPodcast: Boolean
+        get() = PlayQueue.items.getOrNull(PlayQueue.index)?.podcast == true
+
+    /** Vitesses proposées pour les podcasts (▲ / ▼). */
+    private val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+    private var speedIndex = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,7 +148,10 @@ class PlayerActivity : ComponentActivity() {
                     return
                 }
                 if (state != Player.STATE_ENDED || isLive) return
-                current?.url?.let { prefs.clearResume(it) }
+                current?.url?.let {
+                    prefs.clearResume(it)
+                    if (current?.podcast == true) prefs.markListened(it)
+                }
                 current = null
                 // Enchaîne automatiquement l'épisode suivant.
                 if (PlayQueue.index + 1 < PlayQueue.items.size) play(PlayQueue.index + 1)
@@ -176,8 +188,9 @@ class PlayerActivity : ComponentActivity() {
         current = item
         errorShown = false
         pausedAt = 0
-        // Les épisodes sont mémorisés via leur série (au moment de l'ouvrir).
-        if (item.type != ContentType.SERIES) prefs.addRecent(item.type, favoriteKey(item))
+        // Les épisodes sont mémorisés via leur série (au moment de l'ouvrir) ; les podcasts ont leurs abonnements.
+        if (item.type != ContentType.SERIES && !item.podcast) prefs.addRecent(item.type, favoriteKey(item))
+        showArtwork(item)
 
         val resumeAt = if (item.type == ContentType.LIVE) null else prefs.resumePosition(url)
         player?.run {
@@ -227,7 +240,10 @@ class PlayerActivity : ComponentActivity() {
         if (duration == C.TIME_UNSET || duration <= 0) return
         val position = p.currentPosition
         when {
-            position >= duration * 0.95 -> prefs.clearResume(url)
+            position >= duration * 0.95 -> {
+                prefs.clearResume(url)
+                if (item.podcast) prefs.markListened(url)
+            }
             position > MIN_RESUME_MS -> prefs.saveResume(url, position, duration)
         }
     }
@@ -259,6 +275,31 @@ class PlayerActivity : ComponentActivity() {
             play(PlayQueue.index)
             showOverlay(S.backToLive, 2500)
             return true
+        }
+        // Podcasts : ◀ / ⏪ recule de 30 s, ▶ / ⏩ avance de 30 s, ▲ / ▼ change la vitesse.
+        if (isPodcast && event.action == KeyEvent.ACTION_DOWN && ::playerView.isInitialized && !playerView.isControllerFullyVisible) {
+            val p = player
+            if (p != null) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                        p.seekTo((p.currentPosition - PODCAST_STEP_MS).coerceAtLeast(0))
+                        showOverlay("⏪  −30 s   (${formatTime(p.currentPosition)})", 1500)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                        p.seekTo(p.currentPosition + PODCAST_STEP_MS)
+                        showOverlay("⏩  +30 s   (${formatTime(p.currentPosition)})", 1500)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        speedIndex = (speedIndex + if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) 1 else -1)
+                            .coerceIn(0, speeds.lastIndex)
+                        p.setPlaybackSpeed(speeds[speedIndex])
+                        showOverlay(S.podcastSpeed(speedLabel(speeds[speedIndex])), 1500)
+                        return true
+                    }
+                }
+            }
         }
         // Films et séries : ◀ / ⏪ recule de 10 s, ▶ / ⏩ avance de 10 s (commandes masquées).
         if (!isLive && event.action == KeyEvent.ACTION_DOWN && ::playerView.isInitialized && !playerView.isControllerFullyVisible) {
@@ -372,6 +413,21 @@ class PlayerActivity : ComponentActivity() {
         return "${info.problem}\n${info.action}\n${S.technicalCode(info.code)}"
     }
 
+    /** Pochette du podcast affichée en grand pendant la lecture audio (pas de piste vidéo). */
+    private fun showArtwork(item: Content) {
+        playerView.defaultArtwork = null
+        if (!item.podcast) return
+        val url = item.logo ?: return
+        val request = ImageRequest.Builder(this)
+            .data(url)
+            .target { drawable -> if (current == item) playerView.defaultArtwork = drawable }
+            .build()
+        imageLoader.enqueue(request)
+    }
+
+    private fun speedLabel(speed: Float): String =
+        if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')
+
     private fun stopTimeshift() {
         handler.removeCallbacks(startRecorder)
         recorder?.delete()
@@ -381,6 +437,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val PODCAST_STEP_MS = 30_000L
         private const val MAX_TIMESHIFT_BYTES = 2L * 1024 * 1024 * 1024
         private const val SAVE_INTERVAL_MS = 15_000L
         private const val MIN_RESUME_MS = 30_000L

@@ -23,6 +23,7 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 - **Pause du direct** (touche ⏯) : la chaîne est enregistrée sur l'appareil pendant la pause (jusqu'à 2 Go) puis relue en différé ; ⏩ ou ▲/▼ pour revenir au direct.
 - **8 langues** : français, anglais, espagnol, italien, allemand, portugais, polonais et arabe (affichage de droite à gauche), selon la langue de la Fire TV. Textes centralisés dans `app/src/main/java/com/lexia/player/i18n/`.
 - **Mises à jour automatiques** (version Downloader uniquement) : l'appli lit `version.json` dans la release « latest » et propose « Mettre à jour » ; Android demande une confirmation. Nécessite une clé de signature fixe (secrets GitHub).
+- **Podcasts** (1.9) : tendances et catégories de l'annuaire public Apple Podcasts, recherche, ajout d'un flux RSS, abonnements ; lecteur avec reprise, ±30 s, vitesse (▲/▼), épisodes écoutés marqués. Plan : `docs/podcasts-plan.md`.
 - Infos du compte : date d'expiration, nombre de connexions.
 - Format du direct au choix (MPEG-TS ou HLS) si un serveur pose problème.
 - Interface entièrement pilotable à la télécommande.

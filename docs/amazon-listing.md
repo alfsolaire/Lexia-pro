@@ -172,6 +172,18 @@ demo playlist (royalty-free test streams and Creative Commons films by the Blend
 https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/docs/demo/alftvpro-demo.m3u
 The 7-day free trial starts on first launch; the yearly subscription and the lifetime unlock are in-app purchases.
 
+## Version 1.9 : phrase à ajouter à chaque description longue (podcasts)
+- FR : Podcasts : parcourez les tendances et les catégories, recherchez un podcast ou ajoutez un flux RSS, abonnez-vous et écoutez avec reprise, avance de 30 s et choix de la vitesse.
+- EN : Podcasts: browse trending shows and categories, search or add an RSS feed, subscribe and listen with resume, 30-second skip and playback speed.
+- ES : Pódcasts: explora tendencias y categorías, busca un pódcast o añade un feed RSS, suscríbete y escucha con reanudación, saltos de 30 s y control de velocidad.
+- IT : Podcast: sfoglia tendenze e categorie, cerca un podcast o aggiungi un feed RSS, iscriviti e ascolta con ripresa, salti di 30 s e scelta della velocità.
+- DE : Podcasts: Trends und Kategorien durchstöbern, Podcasts suchen oder einen RSS-Feed hinzufügen, abonnieren und mit Fortsetzen, 30-Sekunden-Sprüngen und Tempowahl hören.
+- PT : Podcasts: explore os destaques e as categorias, pesquise um podcast ou adicione um feed RSS, subscreva e ouça com retoma, saltos de 30 s e escolha de velocidade.
+- PL : Podcasty: przeglądaj popularne i kategorie, wyszukaj podcast lub dodaj kanał RSS, subskrybuj i słuchaj ze wznawianiem, przeskokiem o 30 s i wyborem prędkości.
+- AR : البودكاست: تصفّح الأكثر رواجًا والفئات، وابحث عن بودكاست أو أضف موجز RSS، واشترك واستمع مع الاستئناف والتقديم 30 ثانية واختيار السرعة.
+
+Les podcasts sont des flux publiés librement par leurs auteurs ; l'annuaire utilisé est l'annuaire public d'Apple Podcasts.
+
 ## Visuels (dossier `store-assets/`)
 | Fichier | Usage dans la console Amazon |
 |---|---|

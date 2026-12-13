@@ -155,6 +155,45 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("sort_alpha", false)
         set(value) = sp.edit().putBoolean("sort_alpha", value).apply()
 
+    // ---------- Podcasts (communs à tous les comptes) ----------
+
+    fun podcastSubscriptions(): List<Podcast> {
+        val array = runCatching { JSONArray(sp.getString("podcasts", "[]")) }.getOrDefault(JSONArray())
+        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map {
+            Podcast(
+                feedUrl = it.optString("feed"),
+                title = it.optString("title"),
+                author = it.optString("author").ifEmpty { null },
+                artwork = it.optString("artwork").ifEmpty { null },
+            )
+        }.filter { it.feedUrl.isNotEmpty() }
+    }
+
+    fun isSubscribed(feedUrl: String) = podcastSubscriptions().any { it.feedUrl == feedUrl }
+
+    /** Abonne ou désabonne ; renvoie true si le podcast est désormais suivi. */
+    fun toggleSubscription(podcast: Podcast): Boolean {
+        val list = podcastSubscriptions().toMutableList()
+        val subscribed = list.removeAll { it.feedUrl == podcast.feedUrl }.not()
+        if (subscribed) list.add(0, podcast)
+        val array = JSONArray()
+        list.forEach {
+            array.put(
+                JSONObject().put("feed", it.feedUrl).put("title", it.title)
+                    .put("author", it.author ?: "").put("artwork", it.artwork ?: ""),
+            )
+        }
+        sp.edit().putString("podcasts", array.toString()).apply()
+        return subscribed
+    }
+
+    fun listenedEpisodes(): Set<String> = sp.getStringSet("podcast_listened", emptySet())?.toSet() ?: emptySet()
+
+    fun markListened(url: String) {
+        val set = listenedEpisodes().toMutableSet()
+        if (set.add(url)) sp.edit().putStringSet("podcast_listened", set).apply()
+    }
+
     // ---------- Reprise de lecture (clé : URL du flux) ----------
 
     fun resumePosition(url: String): Long? = resume.getString(url, null)?.substringBefore('/')?.toLongOrNull()

@@ -12,6 +12,8 @@ data class Content(
     val categoryId: String,
     val type: ContentType,
     val url: String?,
+    /** Épisode de podcast : lecteur adapté (±30 s, vitesse, pochette, marqué écouté). */
+    val podcast: Boolean = false,
 )
 
 data class Episode(

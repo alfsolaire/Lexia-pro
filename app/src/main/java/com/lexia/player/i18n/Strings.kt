@@ -151,6 +151,25 @@ interface Strings {
     fun updateAvailable(version: String): String
     val updateNow: String
     fun versionLabel(version: String): String
+
+    // Podcasts
+    val podcasts: String
+    val myPodcasts: String
+    val podcastTrending: String
+    /** Noms des catégories, dans l'ordre de PodcastDirectory.categoryIds. */
+    val podcastCategories: List<String>
+    val podcastSearch: String
+    val addRssFeed: String
+    val rssUrl: String
+    val addButton: String
+    val subscribe: String
+    val unsubscribe: String
+    val noSubscriptions: String
+    val noPodcastResults: String
+    fun podcastEpisodes(count: Int): String
+    val listenedMark: String
+    fun podcastSpeed(label: String): String
+    val loadingPodcasts: String
     fun updateDownloading(percent: Int): String
     val updateFailed: String
     val updateAllowInstall: String

@@ -11,8 +11,8 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.8.8"
+        versionCode = 19
+        versionName = "1.9"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).

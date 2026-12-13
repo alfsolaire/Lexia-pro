@@ -44,7 +44,13 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Unit, onEditSource: () -> Unit) {
+fun HomeScreen(
+    prefs: Prefs,
+    onOpen: (ContentType) -> Unit,
+    onAccounts: () -> Unit,
+    onEditSource: () -> Unit,
+    onPodcasts: () -> Unit,
+) {
     val config = remember { prefs.load() }
     val accountName = remember { prefs.currentAccount?.name }
     var provider by remember { mutableStateOf(Session.provider) }
@@ -173,6 +179,7 @@ fun HomeScreen(prefs: Prefs, onOpen: (ContentType) -> Unit, onAccounts: () -> Un
             HomeTile(S.liveTv, "📺", Modifier.weight(1f).height(tileHeight).focusRequester(firstFocus)) { onOpen(ContentType.LIVE) }
             HomeTile(S.movies, "🎬", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.MOVIE) }
             HomeTile(S.series, "🎞", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.SERIES) }
+            HomeTile(S.podcasts, "🎙", Modifier.weight(1f).height(tileHeight)) { onPodcasts() }
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
