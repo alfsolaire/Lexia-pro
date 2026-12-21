@@ -18,7 +18,10 @@ import com.amazon.device.iap.model.UserDataResponse
  * - [SKU_YEARLY] : durée (« term SKU ») annuelle de l'abonnement [SKU_SUBSCRIPTION].
  */
 object BillingBackend : PurchasingListener {
+    /** Pas de réponse au bout de 6 s = appli installée hors boutique. */
+    const val NEEDS_TIMEOUT = true
     const val REQUIRES_PURCHASE = true
+    const val STORE_NAME = "Amazon"
     const val SKU_LIFETIME = "com.alftv.pro.unlock"
     const val SKU_SUBSCRIPTION = "com.alftv.pro.subscription"
     const val SKU_YEARLY = "com.alftv.pro.yearly"
@@ -28,6 +31,8 @@ object BillingBackend : PurchasingListener {
     private var onMessage: (String) -> Unit = {}
     private var foundLifetime = false
     private var foundYearly = false
+    /** Vérification demandée par l'utilisateur (« Restaurer mes achats ») : on signale les échecs. */
+    private var explicitRestore = false
 
     fun init(
         context: Context,
@@ -41,9 +46,9 @@ object BillingBackend : PurchasingListener {
         try {
             PurchasingService.registerListener(context, this)
             PurchasingService.getProductData(setOf(SKU_LIFETIME, SKU_YEARLY))
-            restore()
+            restore(explicit = false)
         } catch (e: Exception) {
-            onMessage(S.iapUnavailable)
+            onMessage(S.iapUnavailable(STORE_NAME))
         }
     }
 
@@ -51,11 +56,12 @@ object BillingBackend : PurchasingListener {
         try {
             PurchasingService.purchase(sku)
         } catch (e: Exception) {
-            onMessage(S.purchaseOpenFailed)
+            onMessage(S.purchaseOpenFailed(STORE_NAME))
         }
     }
 
-    fun restore() {
+    fun restore(explicit: Boolean = true) {
+        explicitRestore = explicit
         foundLifetime = false
         foundYearly = false
         try {
@@ -94,13 +100,27 @@ object BillingBackend : PurchasingListener {
                 onMessage(S.alreadyPurchased)
                 restore()
             }
-            PurchaseResponse.RequestStatus.PENDING -> onMessage(S.purchasePending)
+            PurchaseResponse.RequestStatus.PENDING -> onMessage(S.purchasePending(STORE_NAME))
+            // FAILED : annulé par l'utilisateur, ou refusé (moyen de paiement, compte…). Rien n'est débité.
+            PurchaseResponse.RequestStatus.FAILED -> onMessage(S.purchaseCancelled(STORE_NAME))
+            // INVALID_SKU : produit absent ou pas encore publié dans la console Amazon.
+            PurchaseResponse.RequestStatus.INVALID_SKU -> onMessage(S.purchaseProductUnavailable(STORE_NAME))
+            // NOT_SUPPORTED : appareil ou installation sans Amazon Appstore (APK installé à la main…).
+            PurchaseResponse.RequestStatus.NOT_SUPPORTED -> onMessage(S.iapUnavailable(STORE_NAME))
             else -> onMessage(S.purchaseFailed)
         }
     }
 
     override fun onPurchaseUpdatesResponse(response: PurchaseUpdatesResponse) {
-        if (response.requestStatus != PurchaseUpdatesResponse.RequestStatus.SUCCESSFUL) return
+        if (response.requestStatus != PurchaseUpdatesResponse.RequestStatus.SUCCESSFUL) {
+            if (!explicitRestore) return
+            if (response.requestStatus == PurchaseUpdatesResponse.RequestStatus.NOT_SUPPORTED) {
+                onMessage(S.iapUnavailable(STORE_NAME))
+            } else {
+                onMessage(S.purchaseCheckFailed)
+            }
+            return
+        }
         response.receipts.filter { !it.isCanceled }.forEach { receipt ->
             if (isLifetime(receipt)) foundLifetime = true
             if (isYearly(receipt)) foundYearly = true

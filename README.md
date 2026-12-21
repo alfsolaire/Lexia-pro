@@ -24,6 +24,9 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 - **8 langues** : français, anglais, espagnol, italien, allemand, portugais, polonais et arabe (affichage de droite à gauche), selon la langue de la Fire TV. Textes centralisés dans `app/src/main/java/com/lexia/player/i18n/`.
 - **Mises à jour automatiques** (version Downloader uniquement) : l'appli lit `version.json` dans la release « latest » et propose « Mettre à jour » ; Android demande une confirmation. Nécessite une clé de signature fixe (secrets GitHub).
 - **Podcasts** (1.9) : tendances et catégories de l'annuaire public Apple Podcasts, recherche, ajout d'un flux RSS, abonnements ; lecteur avec reprise, ±30 s, vitesse (▲/▼), épisodes écoutés marqués. Plan : `docs/podcasts-plan.md`.
+- **Codes cadeaux** (1.10) : « 🎁 J'ai un code » sur l'écran de l'offre et sur l'accueil ; 1 mois, 3 mois, 1 an ou à vie, renouvelables ou non (voir plus bas).
+- **Échec d'achat expliqué** (1.10) : annulé, offre pas encore publiée, achats indisponibles sur l'appareil, pas de réseau…
+- **Version Google Play** (1.10) : variante `play` (Android TV / Google TV) avec Google Play Billing.
 - Infos du compte : date d'expiration, nombre de connexions.
 - Format du direct au choix (MPEG-TS ou HLS) si un serveur pose problème.
 - Interface entièrement pilotable à la télécommande.
@@ -42,6 +45,8 @@ Deux versions sont compilées :
 |---|---|---|
 | `LexiaPlayer.apk` | `com.lexia.player` | Installation directe (Downloader), sans achat |
 | `AlfTVPro-amazon.apk` | `com.alftv.pro` | Amazon Appstore : essai 7 jours, puis abonnement annuel (4,99 €) ou accès à vie (19,99 €) |
+| `AlfTVPro-play.aab` | `com.alftv.pro` | Google Play (Android TV / Google TV) : mêmes offres, Google Play Billing ; à envoyer sur la Play Console |
+| `AlfTVPro-play.apk` | `com.alftv.pro` | La version Play en APK, pour un essai par ADB (achats inactifs hors Play Store) |
 
 Publication sur l'Appstore : voir [docs/amazon-listing.md](docs/amazon-listing.md) et
 [docs/privacy-policy.md](docs/privacy-policy.md). Visuels dans `store-assets/`.
@@ -55,6 +60,36 @@ Compilation locale (Android Studio ou SDK Android installé) :
 ./gradlew assembleRelease
 # APK : app/build/outputs/apk/release/app-release.apk
 ```
+
+## Codes cadeaux (1.10)
+
+Un code cadeau débloque les versions **amazon** et **play** sans achat (bouton **🎁 J'ai un code** sur l'écran de
+l'offre et sur l'accueil pendant l'essai ; l'accueil affiche ensuite « Code cadeau : actif jusqu'au … »).
+
+- Codes signés **Ed25519** (BouncyCastle), vérifiés hors ligne : seule la clé publique est dans l'appli
+  (`billing/GiftCodes.kt`). Saisie à la télécommande (tirets, espaces et minuscules acceptés) ou depuis le
+  téléphone : QR code affiché à côté du champ, page servie par la box sur le Wi-Fi, on y colle le code.
+- Types : `M` 1 mois, `T` 3 mois, `A` 1 an, `V` à vie. Un code **non renouvelable** compte sa durée à partir de
+  l'activation ; un code **renouvelable** repart seul de période en période.
+- Arrêt : l'appli lit au plus une fois par jour `codes-arretes.json` dans la release
+  [`codes`](https://github.com/alfsolaire/Lexia-pro/releases/tag/codes). Un code renouvelable qui y figure
+  s'arrête à la fin de sa période en cours (un code « à vie » tout de suite). Sans réseau, le code reste valable.
+- Générateur sur le Mac (Node) :
+  ```bash
+  node outils/code-cadeau.mjs --type A --renouvelable --note "Julie"   # imprime le code
+  node outils/code-cadeau.mjs --type T --note "cadeau 3 mois"          # 3 mois, une seule fois
+  node outils/code-cadeau.mjs --liste                                    # codes émis
+  node outils/code-cadeau.mjs --arreter ABCDE                            # arrête un code (identifiant)
+  ```
+  Clé privée : `~/.alftv/cle-codes.pem` (droits 600), **jamais dans le dépôt** (le script vérifie) ;
+  registre des codes : `~/.alftv/codes.json`. Perdre la clé = ne plus pouvoir créer de codes (nouvelle clé = nouvelle version de l'appli).
+
+## Google Play (1.10)
+
+Variante `play` : identifiant `com.alftv.pro`, cible API 35, Android 6 minimum (Google Play Billing 8),
+essai de 7 jours dans l'appli, abonnement `com.alftv.pro.yearly` (forfait de base annuel) et produit intégré
+`com.alftv.pro.unlock` (à vie), achats acquittés, « Restaurer mes achats ». Pas de mise à jour par APK (Play s'en charge).
+Manifeste TV : `leanback` et `touchscreen` non requis, bannière 320 × 180, `LEANBACK_LAUNCHER`.
 
 ## Installer sur Fire TV
 

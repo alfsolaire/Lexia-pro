@@ -6,3 +6,8 @@ local.properties
 .DS_Store
 captures/
 .kotlin/
+
+# Clés privées : jamais dans le dépôt (codes cadeaux : ~/.alftv/cle-codes.pem)
+cle-codes.pem
+*.jks
+*.keystore

@@ -74,7 +74,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
     val fName = remember { FocusRequester() }
     val fConnect = remember { FocusRequester() }
     var received by remember { mutableStateOf<Pair<String, LoginConfig>?>(null) }
-    val phoneServer = remember { PhoneLoginServer { n, cfg -> received = n to cfg } }
+    val phoneServer = remember { PhoneLoginServer(onReceived = { n, cfg -> received = n to cfg }) }
     var qrUrl by remember { mutableStateOf<String?>(null) }
     var qrReady by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {

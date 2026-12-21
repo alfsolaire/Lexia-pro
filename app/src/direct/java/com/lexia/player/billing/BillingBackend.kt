@@ -4,7 +4,10 @@ import android.content.Context
 
 /** Version installée directement : aucun achat requis. */
 object BillingBackend {
+    /** Pas de réponse au bout de 6 s = appli installée hors boutique. */
+    const val NEEDS_TIMEOUT = false
     const val REQUIRES_PURCHASE = false
+    const val STORE_NAME = ""
     const val SKU_LIFETIME = "lifetime"
     const val SKU_YEARLY = "yearly"
 

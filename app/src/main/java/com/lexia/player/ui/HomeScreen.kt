@@ -57,6 +57,11 @@ fun HomeScreen(
     var account by remember { mutableStateOf<AccountInfo?>(null) }
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     val firstFocus = remember { FocusRequester() }
+    var showGift by remember { mutableStateOf(false) }
+    if (showGift) {
+        GiftCodeScreen(onClose = { showGift = false })
+        return
+    }
 
     var sourceError by remember { mutableStateOf<ErrorInfo?>(null) }
     val context = LocalContext.current
@@ -117,18 +122,32 @@ fun HomeScreen(
             Spacer(Modifier.weight(1f))
             account?.let { Text(accountLine(it), color = TextDim, fontSize = 16.sp) }
         }
-        if (Licensing.requiresPurchase && !Licensing.unlocked) {
+        val giftStatus = if (Licensing.requiresPurchase) Licensing.giftStatusText() else null
+        if (giftStatus != null && !Licensing.lifetime && !Licensing.yearly) {
+            // Code cadeau en cours : son état, et le champ pour en saisir un autre.
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(giftStatus, color = TextMain, fontSize = 18.sp)
+                Spacer(Modifier.width(20.dp))
+                TvButton(S.giftHaveCode, { showGift = true })
+            }
+            Spacer(Modifier.height(24.dp))
+        } else if (Licensing.requiresPurchase && !Licensing.unlocked) {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val days = Licensing.daysLeft()
+                // Le texte se replie sur deux lignes si besoin : les quatre boutons restent visibles.
                 Text(
                     S.trialDaysLeft(days),
-                    color = TextMain, fontSize = 18.sp,
+                    color = TextMain, fontSize = 17.sp,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(Modifier.width(20.dp))
                 TvButton(S.yearlyButton(Licensing.priceYearly), { Licensing.buyYearly() })
                 Spacer(Modifier.width(12.dp))
                 TvButton(S.lifetimeButton(Licensing.priceLifetime), { Licensing.buyLifetime() })
+                Spacer(Modifier.width(12.dp))
+                TvButton(S.giftHaveCode, { showGift = true })
             }
             Licensing.message?.let { Text(it, color = TextDim, fontSize = 14.sp) }
             Spacer(Modifier.height(24.dp))

@@ -17,7 +17,11 @@ import kotlin.concurrent.thread
  * remplit ses identifiants sur une page web servie par la Fire TV, et les envoie directement.
  * Rien ne transite par Internet. Le serveur ne tourne que tant que l'écran de connexion est affiché.
  */
-class PhoneLoginServer(private val onReceived: (name: String, config: LoginConfig) -> Unit) {
+class PhoneLoginServer(
+    private val onReceived: (name: String, config: LoginConfig) -> Unit = { _, _ -> },
+    /** Mode « code cadeau » : la page du téléphone ne demande que le code, collé depuis un message. */
+    private val onCode: ((String) -> Unit)? = null,
+) {
 
     private var server: ServerSocket? = null
     private val token: String = buildString {
@@ -76,7 +80,8 @@ class PhoneLoginServer(private val onReceived: (name: String, config: LoginConfi
         val out = client.getOutputStream()
 
         when {
-            method == "GET" && path == "/" && query["t"] == token -> send(out, 200, formPage())
+            method == "GET" && path == "/" && query["t"] == token ->
+                send(out, 200, if (onCode != null) codePage() else formPage())
             method == "POST" && path == "/send" -> {
                 val body = ByteArray(length)
                 var read = 0
@@ -88,6 +93,16 @@ class PhoneLoginServer(private val onReceived: (name: String, config: LoginConfi
                 val form = parseForm(String(body, 0, read, Charsets.UTF_8))
                 if (form["t"] != token) {
                     send(out, 403, page(S.phoneExpired, S.phoneRescan))
+                    return
+                }
+                if (onCode != null) {
+                    val code = form["code"].orEmpty().trim()
+                    if (code.isEmpty()) {
+                        send(out, 400, page(S.phoneMissing, S.phoneMissingDetail))
+                        return
+                    }
+                    onCode.invoke(code.take(400))
+                    send(out, 200, page(S.phoneSent, S.phoneGiftSentDetail))
                     return
                 }
                 val config = LoginConfig(
@@ -169,6 +184,20 @@ class PhoneLoginServer(private val onReceived: (name: String, config: LoginConfi
         </main></body></html>
     """.trimIndent()
 
+    private fun codePage() = """
+        <!doctype html><html lang="${S.htmlLang}" dir="$dir"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Alf TV Pro</title><style>$CSS</style></head><body><main>
+        <h1>${html(S.giftTitle)}</h1>
+        <p>${html(S.phoneGiftIntro)}</p>
+        <form method="post" action="/send">
+          <input type="hidden" name="t" value="$token">
+          <label>${html(S.giftField)}<textarea name="code" rows="4" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ALF-…"></textarea></label>
+          <button type="submit">${html(S.phoneSend)}</button>
+        </form>
+        </main></body></html>
+    """.trimIndent()
+
     companion object {
         private const val PORT = 8765
 
@@ -178,7 +207,8 @@ class PhoneLoginServer(private val onReceived: (name: String, config: LoginConfi
             h1{font-size:26px;margin:0 0 8px;color:#fff}
             p{color:#9aa4b5;line-height:1.5}
             label{display:block;margin:14px 0 4px;font-size:15px;color:#c9d1de}
-            input:not([type=radio]){display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:14px;
+            textarea{font-family:ui-monospace,monospace}
+            input:not([type=radio]),textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:14px;
               font-size:17px;border-radius:10px;border:1px solid #2e3a52;background:#161b26;color:#fff}
             .tabs{display:flex;gap:16px;margin:18px 0 6px}
             .tabs label{margin:0;font-size:16px}

@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,6 +31,11 @@ import com.lexia.player.billing.Licensing
 @Composable
 fun PaywallScreen() {
     val buyFocus = remember { FocusRequester() }
+    var showGift by remember { mutableStateOf(false) }
+    if (showGift) {
+        GiftCodeScreen(onClose = { showGift = false })
+        return
+    }
     Column(
         modifier = Modifier.fillMaxSize().background(Bg).padding(56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -61,7 +69,10 @@ fun PaywallScreen() {
             )
         }
         Spacer(Modifier.height(18.dp))
-        TvButton(S.restorePurchases, { Licensing.restore() })
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            TvButton(S.restorePurchases, { Licensing.restore() })
+            TvButton(S.giftHaveCode, { showGift = true })
+        }
         Licensing.message?.let {
             Spacer(Modifier.height(18.dp))
             Text(it, color = Accent, fontSize = 16.sp, textAlign = TextAlign.Center)

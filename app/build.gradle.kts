@@ -11,12 +11,13 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 20
-        versionName = "1.9.1"
+        versionCode = 21
+        versionName = "1.10.0"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).
     // Version « amazon » : publiée sur l'Amazon Appstore, essai de 7 jours puis déblocage payant.
+    // Les codes cadeaux (billing/GiftCodes.kt) débloquent les versions amazon et play.
     flavorDimensions += "store"
     productFlavors {
         create("direct") {
@@ -26,6 +27,14 @@ android {
         create("amazon") {
             dimension = "store"
             applicationId = "com.alftv.pro"
+        }
+        // Version « play » : Google Play Store (Android TV / Google TV), essai de 7 jours puis Google Play Billing.
+        // Google Play Billing 8 demande Android 6 (API 23) ; Google Play exige une cible récente (API 35).
+        create("play") {
+            dimension = "store"
+            applicationId = "com.alftv.pro"
+            minSdk = 23
+            targetSdk = 35
         }
     }
 
@@ -92,5 +101,12 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.google.zxing:core:3.5.3")
 
+    // Vérification Ed25519 des codes cadeaux (API légère de BouncyCastle, réduite par R8).
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
+
     "amazonImplementation"("com.amazon.device:amazon-appstore-sdk:3.0.9")
+    // Google Play Billing 8 (bibliothèque Java : billing-ktx 8.3 exige Kotlin 2.2, ses extensions ne servent pas ici).
+    "playImplementation"("com.android.billingclient:billing:8.3.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

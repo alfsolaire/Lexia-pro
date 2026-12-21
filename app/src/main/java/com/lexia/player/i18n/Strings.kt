@@ -106,15 +106,41 @@ interface Strings {
     val restorePurchases: String
     val checkingPurchases: String
     val purchaseRestored: String
-    val noPurchaseFound: String
-    val iapUnavailable: String
-    val purchaseOpenFailed: String
     val purchaseCheckFailed: String
     val thanksUnlocked: String
     val alreadyPurchased: String
-    val purchasePending: String
     val purchaseFailed: String
-    val storeUnavailable: String
+    fun noPurchaseFound(store: String): String
+    fun iapUnavailable(store: String): String
+    fun purchaseOpenFailed(store: String): String
+    fun purchasePending(store: String): String
+    fun storeUnavailable(store: String): String
+    fun purchaseCancelled(store: String): String
+    fun purchaseProductUnavailable(store: String): String
+    fun purchaseNetwork(store: String): String
+    fun purchaseStoreError(store: String, code: Int): String
+    val giftHaveCode: String
+    val giftTitle: String
+    val giftPrompt: String
+    val giftField: String
+    val giftValidate: String
+    val giftCancel: String
+    val giftContinue: String
+    val giftChecking: String
+    val giftPhoneHint: String
+    fun giftWrongLength(count: Int, expected: Int): String
+    fun giftBadChar(char: Char): String
+    val giftTypo: String
+    val giftForged: String
+    val giftStopped: String
+    fun giftExpired(date: String): String
+    fun giftOfferedUntil(date: String): String
+    val giftOfferedLifetime: String
+    val giftRenews: String
+    fun giftStatus(date: String): String
+    val giftStatusLifetime: String
+    val phoneGiftIntro: String
+    val phoneGiftSentDetail: String
 
     // Problèmes de source IPTV
     val sourceProblem: String
