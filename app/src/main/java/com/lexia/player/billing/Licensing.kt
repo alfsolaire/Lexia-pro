@@ -14,7 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.text.DateFormat
 import java.util.Date
@@ -41,7 +44,14 @@ object Licensing {
     var gift by mutableStateOf<GiftCodes.State?>(null)
         private set
 
-    val giftActive: Boolean get() = gift?.let { GiftCodes.isActive(it, System.currentTimeMillis()) } == true
+    /** Code court en cours (jeton signé par le serveur), null : aucun. */
+    var shortGift by mutableStateOf<ShortCodes.Token?>(null)
+        private set
+
+    private val longGiftActive: Boolean get() = gift?.let { GiftCodes.isActive(it, System.currentTimeMillis()) } == true
+    private val shortGiftActive: Boolean get() = shortGift?.isActive(System.currentTimeMillis()) == true
+
+    val giftActive: Boolean get() = longGiftActive || shortGiftActive
 
     val unlocked: Boolean get() = lifetime || yearly || giftActive
 
@@ -68,7 +78,11 @@ object Licensing {
         trialStart = if (stored > 0) minOf(stored, installed) else installed
         sp.edit().putLong("trial_start", trialStart).apply()
         gift = loadGift()
-        if (requiresPurchase) checkStopListDaily()
+        shortGift = sp.getString("short_token", null)?.let { ShortCodes.verifyToken(it, deviceId()) }
+        if (requiresPurchase) {
+            checkStopListDaily()
+            recheckShortDaily()
+        }
 
         BillingBackend.init(
             context.applicationContext,
@@ -129,12 +143,56 @@ object Licensing {
     // ---------- Codes cadeaux ----------
 
     sealed interface GiftCheck {
-        data class Valid(val state: GiftCodes.State) : GiftCheck
+        /** Code valide : [offer] « Offert jusqu'au … », [activate] l'enregistre (bouton Continuer). */
+        data class Valid(val offer: String, val renews: Boolean, val activate: () -> Unit) : GiftCheck
         data class Invalid(val reason: String) : GiftCheck
     }
 
-    /** Vérifie un code saisi (hors ligne ; la liste des codes arrêtés est consultée si le réseau répond). */
-    suspend fun checkGift(input: String): GiftCheck {
+    /** Vérifie un code saisi : court (en ligne) ou long (hors ligne). */
+    suspend fun checkGift(input: String): GiftCheck =
+        if (ShortCodes.looksShort(input)) checkShort(input) else checkLong(input)
+
+    /** Code court : le serveur répond par un jeton signé, vérifié ici (signature et appareil). */
+    private suspend fun checkShort(input: String): GiftCheck {
+        val normalized = when (val c = ShortCodes.check(input)) {
+            is ShortCodes.Check.Ok -> c.normalized
+            is ShortCodes.Check.WrongLength -> return GiftCheck.Invalid(S.giftWrongLength(c.chars, ShortCodes.LENGTH))
+            is ShortCodes.Check.BadChar -> return GiftCheck.Invalid(S.giftBadCharShort(c.char))
+        }
+        val device = deviceId()
+        return when (val a = ShortCodes.interpret(postShort(normalized, device), device)) {
+            is ShortCodes.Answer.Granted -> {
+                val token = a.token
+                if (!token.isActive(System.currentTimeMillis())) return GiftCheck.Invalid(S.giftExpiredShort)
+                GiftCheck.Valid(
+                    offer = if (token.endMs == null) S.giftOfferedLifetime else S.giftOfferedUntil(formatDate(token.endMs)),
+                    renews = token.renewable && token.endMs != null,
+                    activate = { activateShort(token) },
+                )
+            }
+            is ShortCodes.Answer.Revoked, is ShortCodes.Answer.Refused -> GiftCheck.Invalid(
+                when ((a as? ShortCodes.Answer.Revoked)?.reason ?: (a as ShortCodes.Answer.Refused).reason) {
+                    "inconnu" -> S.giftUnknown
+                    "arrete" -> S.giftStopped
+                    "expire" -> S.giftExpiredShort
+                    "trop_appareils" -> S.giftTooManyDevices
+                    else -> S.giftTooManyTries
+                },
+            )
+            ShortCodes.Answer.Offline -> GiftCheck.Invalid(S.giftNoInternet)
+            ShortCodes.Answer.ServerError -> GiftCheck.Invalid(S.giftServerDown)
+            ShortCodes.Answer.BadToken -> GiftCheck.Invalid(S.giftBadResponse)
+        }
+    }
+
+    private fun activateShort(token: ShortCodes.Token) {
+        shortGift = token
+        sp.edit().putString("short_token", token.raw).putLong("short_checked", System.currentTimeMillis()).apply()
+        message = null
+    }
+
+    /** Code long : signature vérifiée hors ligne ; la liste des codes arrêtés est consultée si le réseau répond. */
+    private suspend fun checkLong(input: String): GiftCheck {
         val code = when (val p = GiftCodes.parse(input)) {
             is GiftCodes.Parse.Ok -> p.code
             is GiftCodes.Parse.WrongLength -> return GiftCheck.Invalid(S.giftWrongLength(p.chars, GiftCodes.CODE_CHARS))
@@ -157,7 +215,8 @@ object Licensing {
                 if (state.stoppedAt != null) S.giftStopped else S.giftExpired(formatDate(GiftCodes.expiry(state, now))),
             )
         }
-        return GiftCheck.Valid(state)
+        val offer = giftOfferText(state)
+        return GiftCheck.Valid(offer, GiftCodes.renewsAutomatically(state)) { activateGift(state) }
     }
 
     /** Enregistre le code validé : l'appli est débloquée tout de suite. */
@@ -182,12 +241,12 @@ object Licensing {
         return if (end == Long.MAX_VALUE) S.giftOfferedLifetime else S.giftOfferedUntil(formatDate(end))
     }
 
-    /** « Code cadeau : actif jusqu'au … » pour l'accueil, ou null si aucun code actif. */
+    /** « Code cadeau : actif jusqu'au … » pour l'accueil (le code qui va le plus loin), ou null. */
     fun giftStatusText(): String? {
-        val g = gift ?: return null
         val now = System.currentTimeMillis()
-        if (!GiftCodes.isActive(g, now)) return null
-        val end = GiftCodes.expiry(g, now)
+        val longEnd = gift?.takeIf { GiftCodes.isActive(it, now) }?.let { GiftCodes.expiry(it, now) }
+        val shortEnd = shortGift?.takeIf { it.isActive(now) }?.expiry
+        val end = listOfNotNull(longEnd, shortEnd).maxOrNull() ?: return null
         return if (end == Long.MAX_VALUE) S.giftStatusLifetime else S.giftStatus(formatDate(end))
     }
 
@@ -225,6 +284,50 @@ object Licensing {
                 gift = updated
                 saveGift(updated)
             }
+        }
+    }
+
+    /** Identifiant aléatoire de l'appareil, créé une fois et gardé (envoyé avec les codes courts). */
+    private fun deviceId(): String {
+        sp.getString("appareil", null)?.let { return it }
+        val random = java.security.SecureRandom()
+        val chars = "abcdefghijkmnpqrstuvwxyz23456789"
+        val id = buildString { repeat(24) { append(chars[random.nextInt(chars.length)]) } }
+        sp.edit().putString("appareil", id).apply()
+        return id
+    }
+
+    /** Une fois par jour, en silence : nouvelle fin (renouvelable) ou arrêt ; sans réseau, rien ne change. */
+    private fun recheckShortDaily() {
+        val token = shortGift ?: return
+        val now = System.currentTimeMillis()
+        if (now - sp.getLong("short_checked", 0L) < DAY_MS) return
+        scope.launch {
+            val response = postShort(token.code, token.device)
+            if (response is ShortCodes.Response.NetworkError) return@launch
+            sp.edit().putLong("short_checked", System.currentTimeMillis()).apply()
+            val current = shortGift ?: return@launch
+            val updated = ShortCodes.recheck(current, response)
+            if (updated == null) {
+                shortGift = null
+                sp.edit().remove("short_token").apply()
+            } else if (updated != current) {
+                shortGift = updated
+                sp.edit().putString("short_token", updated.raw).apply()
+            }
+        }
+    }
+
+    private suspend fun postShort(normalized: String, device: String): ShortCodes.Response = withContext(Dispatchers.IO) {
+        try {
+            val client = Http.client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+            val body = ShortCodes.requestBody(normalized, device).toRequestBody("application/json".toMediaType())
+            val request = Request.Builder().url(ShortCodes.URL).header("User-Agent", Http.USER_AGENT).post(body).build()
+            client.newCall(request).execute().use { r ->
+                ShortCodes.Response.Http(r.code, r.body?.string().orEmpty())
+            }
+        } catch (e: IOException) {
+            ShortCodes.Response.NetworkError
         }
     }
 

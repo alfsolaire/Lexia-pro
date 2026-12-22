@@ -139,6 +139,14 @@ interface Strings {
     val giftRenews: String
     fun giftStatus(date: String): String
     val giftStatusLifetime: String
+    val giftUnknown: String
+    val giftExpiredShort: String
+    val giftTooManyDevices: String
+    val giftTooManyTries: String
+    val giftNoInternet: String
+    val giftServerDown: String
+    val giftBadResponse: String
+    fun giftBadCharShort(char: Char): String
     val phoneGiftIntro: String
     val phoneGiftSentDetail: String
 

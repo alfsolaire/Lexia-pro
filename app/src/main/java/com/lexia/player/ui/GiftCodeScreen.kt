@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +41,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lexia.player.billing.GiftCodes
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.PhoneLoginServer
 import com.lexia.player.i18n.S
@@ -57,7 +57,7 @@ fun GiftCodeScreen(onClose: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var valid by remember { mutableStateOf<GiftCodes.State?>(null) }
+    var valid by remember { mutableStateOf<Licensing.GiftCheck.Valid?>(null) }
     var fromPhone by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val fieldFocus = remember { FocusRequester() }
@@ -69,7 +69,7 @@ fun GiftCodeScreen(onClose: () -> Unit) {
     LaunchedEffect(Unit) { qrUrl = withContext(Dispatchers.IO) { phoneServer.start() } }
 
     fun finish() {
-        valid?.let { Licensing.activateGift(it) }
+        valid?.activate?.invoke()
         onClose()
     }
 
@@ -79,7 +79,7 @@ fun GiftCodeScreen(onClose: () -> Unit) {
         error = null
         scope.launch {
             when (val r = Licensing.checkGift(input)) {
-                is Licensing.GiftCheck.Valid -> valid = r.state
+                is Licensing.GiftCheck.Valid -> valid = r
                 is Licensing.GiftCheck.Invalid -> error = r.reason
             }
             checking = false
@@ -102,10 +102,10 @@ fun GiftCodeScreen(onClose: () -> Unit) {
             val ok = valid
             if (ok != null) {
                 Text(
-                    "✅ " + Licensing.giftOfferText(ok),
+                    "✅ " + ok.offer,
                     color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.Bold,
                 )
-                if (GiftCodes.renewsAutomatically(ok)) {
+                if (ok.renews) {
                     Spacer(Modifier.height(6.dp))
                     Text(S.giftRenews, color = TextDim, fontSize = 16.sp)
                 }
@@ -119,6 +119,9 @@ fun GiftCodeScreen(onClose: () -> Unit) {
                     value = input,
                     onValueChange = { input = it.take(400); error = null },
                     label = { Text(S.giftField) },
+                    // Préfixe déjà affiché : on tape seulement les 8 caractères (ou on colle un code long).
+                    prefix = { Text("ALF-", fontFamily = FontFamily.Monospace, fontSize = 18.sp, color = TextDim) },
+                    placeholder = { Text("XXXX-XXXX", fontFamily = FontFamily.Monospace, fontSize = 18.sp, color = TextDim) },
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 18.sp),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,
@@ -128,7 +131,6 @@ fun GiftCodeScreen(onClose: () -> Unit) {
                     ),
                     keyboardActions = KeyboardActions(onDone = { check() }),
                     colors = tvFieldColors(),
-                    minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth().focusRequester(fieldFocus),
                 )
@@ -136,6 +138,8 @@ fun GiftCodeScreen(onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvButton(if (checking) S.giftChecking else S.giftValidate, { check() })
                     TvButton(S.giftCancel, { onClose() })
+                    // Indicateur dès la validation (le code court est vérifié en ligne).
+                    if (checking) CircularProgressIndicator(color = Accent, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
                 }
                 error?.let {
                     Spacer(Modifier.height(14.dp))

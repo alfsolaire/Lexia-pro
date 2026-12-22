@@ -25,6 +25,7 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 - **Mises à jour automatiques** (version Downloader uniquement) : l'appli lit `version.json` dans la release « latest » et propose « Mettre à jour » ; Android demande une confirmation. Nécessite une clé de signature fixe (secrets GitHub).
 - **Podcasts** (1.9) : tendances et catégories de l'annuaire public Apple Podcasts, recherche, ajout d'un flux RSS, abonnements ; lecteur avec reprise, ±30 s, vitesse (▲/▼), épisodes écoutés marqués. Plan : `docs/podcasts-plan.md`.
 - **Codes cadeaux** (1.10) : « 🎁 J'ai un code » sur l'écran de l'offre et sur l'accueil ; 1 mois, 3 mois, 1 an ou à vie, renouvelables ou non (voir plus bas).
+- **Codes courts** (1.11) : `ALF-7K3Q-9XMP`, 8 caractères à taper à la télécommande, vérifiés en ligne et gérés dans la console Loyer Malin ; l'accès reste valable hors ligne jusqu'à sa fin.
 - **Échec d'achat expliqué** (1.10) : annulé, offre pas encore publiée, achats indisponibles sur l'appareil, pas de réseau…
 - **Version Google Play** (1.10) : variante `play` (Android TV / Google TV) avec Google Play Billing.
 - Infos du compte : date d'expiration, nombre de connexions.
@@ -83,6 +84,22 @@ l'offre et sur l'accueil pendant l'essai ; l'accueil affiche ensuite « Code cad
   ```
   Clé privée : `~/.alftv/cle-codes.pem` (droits 600), **jamais dans le dépôt** (le script vérifie) ;
   registre des codes : `~/.alftv/codes.json`. Perdre la clé = ne plus pouvoir créer de codes (nouvelle clé = nouvelle version de l'appli).
+
+### Codes courts (1.11)
+
+`ALF-7K3Q-9XMP` : 8 caractères sans 0/O, 1/I/L (le préfixe `ALF-` est déjà affiché dans le champ ; tirets,
+espaces et minuscules acceptés). Créés, suivis et arrêtés dans la **console de gestion Loyer Malin**.
+
+- L'appli envoie `{"code","appareil"}` à `POST https://gestion.loyermalin.fr/api/alftv/code` (identifiant
+  d'appareil aléatoire, créé une fois). Le serveur répond par un jeton `charge.signature` (Ed25519) ; l'appli
+  vérifie la signature et l'appareil, puis garde le jeton (`billing/ShortCodes.kt`).
+- Revérification une fois par jour, en silence : nouvelle fin pour un code renouvelable ; « arrete », « expire »
+  ou « inconnu » avec le bon code HTTP (410/410/404) arrêtent l'accès cadeau. Sans réseau ou serveur en panne,
+  rien ne change : l'accès reste valable jusqu'à sa fin (à vie : toujours).
+- Messages clairs : code inconnu, arrêté, expiré, trop d'appareils, trop d'essais, pas d'Internet, serveur en panne.
+- Clé publique du serveur (`GET /api/alftv/cle`) : constante `SERVER_PUBLIC_KEY` de `ShortCodes.kt`, jamais lue
+  au démarrage. Tant qu'elle est vide, aucun code court n'est accepté.
+- Les codes longs restent valables (saisie et QR code). Un achat et l'essai de 7 jours ne sont jamais touchés.
 
 ## Google Play (1.10)
 

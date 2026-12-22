@@ -11,8 +11,8 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.10.0"
+        versionCode = 22
+        versionName = "1.11.0"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).
@@ -109,4 +109,6 @@ dependencies {
     "playImplementation"("com.android.billingclient:billing:8.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json réel pour les tests JVM (l'android.jar de compilation n'en contient que des bouchons).
+    testImplementation("org.json:json:20240303")
 }
