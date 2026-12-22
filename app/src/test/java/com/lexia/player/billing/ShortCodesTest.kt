@@ -139,6 +139,11 @@ class ShortCodesTest {
         assertNull(ShortCodes.recheck(current, err(410, "arrete"), pub))
         assertNull(ShortCodes.recheck(current, err(410, "expire"), pub))
         assertNull(ShortCodes.recheck(current, err(404, "inconnu"), pub))
+        // Box libérée dans la console : le serveur répond 409, l'accès cadeau s'arrête.
+        assertNull(ShortCodes.recheck(current, err(409, "trop_appareils"), pub))
+        // Pannes et réponses de service : rien ne change.
+        for ((st, e) in listOf(400 to "requete", 405 to "methode", 503 to "indisponible"))
+            assertSame(current, ShortCodes.recheck(current, err(st, e), pub))
     }
 
     @Test fun offlineOrServerDownChangesNothing() {
@@ -146,7 +151,6 @@ class ShortCodesTest {
         assertSame(current, ShortCodes.recheck(current, Response.NetworkError, pub))
         assertSame(current, ShortCodes.recheck(current, Response.Http(500, "erreur"), pub))
         assertSame(current, ShortCodes.recheck(current, err(429, "trop_essais"), pub))
-        assertSame(current, ShortCodes.recheck(current, err(409, "trop_appareils"), pub))
         assertSame(current, ShortCodes.recheck(current, err(404, "arrete"), pub))
         // Jeton faux ou pour un autre code : on garde l'ancien.
         val other = Ed25519PrivateKeyParameters(SecureRandom())

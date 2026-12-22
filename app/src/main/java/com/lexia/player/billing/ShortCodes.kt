@@ -22,9 +22,9 @@ object ShortCodes {
 
     /**
      * Clé publique du serveur (GET /api/alftv/cle → {"cle":"…"}), 32 octets en base64url.
-     * À COLLER ICI avant publication ; tant qu'elle est vide, aucun code court n'est accepté.
+     * Relevée le 22/12/2026 (Registre 7.14.31). Vide : aucun code court n'est accepté.
      */
-    const val SERVER_PUBLIC_KEY = ""
+    const val SERVER_PUBLIC_KEY = "unBK-DD2X9EMQ8XtMSKhx8mWHGUv-qYmihLGiWwGUSg"
 
     /** Sans 0/O, 1/I/L. */
     const val ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -147,6 +147,8 @@ object ShortCodes {
         when (val a = interpret(response, current.device, publicKey)) {
             is Answer.Granted -> if (a.token.code == current.code) a.token else current
             is Answer.Revoked -> null
+            // Appareil déjà enregistré qui reçoit 409 : il a été libéré dans la console, le code sert ailleurs.
+            is Answer.Refused -> if (a.reason == "trop_appareils") null else current
             else -> current
         }
 
