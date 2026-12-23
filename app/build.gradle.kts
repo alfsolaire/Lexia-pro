@@ -16,7 +16,7 @@ android {
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).
-    // Version « amazon » : publiée sur l'Amazon Appstore, essai gratuit puis déblocage payant.
+    // Version « amazon » : publiée sur l'Amazon Appstore, gratuit, Premium offert au départ puis payant.
     // Les codes cadeaux (billing/GiftCodes.kt) débloquent les versions amazon et play.
     flavorDimensions += "store"
     productFlavors {

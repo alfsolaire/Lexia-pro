@@ -4,7 +4,7 @@
 - **Titre** : Alf TV Pro IPTV
 - **Catégorie** : Lecteurs vidéo (Video Players)
 - **Prix de l'application** : Gratuit (avec achat intégré)
-- **Achats intégrés** (essai gratuit géré par l'application, durée réglée dans la console, puis) :
+- **Achats intégrés** (appli gratuite sans limite de temps ; Premium offert au départ, durée et options réglées dans la console, puis) :
   - **Abonnement annuel** : type *Subscription*, SKU parent `com.alftv.pro.subscription`,
     durée (*term*) **1 an** avec le SKU `com.alftv.pro.yearly`, prix **4,99 €**
   - **Accès à vie** : type *Entitlement*, SKU `com.alftv.pro.unlock`, titre « Accès à vie », prix **19,99 €**
@@ -32,7 +32,7 @@ Connectez votre propre abonnement (Xtream Codes ou playlist M3U) et profitez :
 Connexion rapide par QR code : saisissez votre abonnement depuis votre téléphone.
 Pause du direct et reprise en différé.
 
-Essai gratuit, puis abonnement annuel ou accès à vie en un seul paiement.
+Gratuit sans limite de temps pour l'essentiel. Toutes les options Premium sont offertes au début, puis disponibles par abonnement annuel ou accès à vie en un seul paiement.
 
 IMPORTANT : Alf TV Pro IPTV est uniquement un lecteur. Il ne contient et ne fournit aucune chaîne,
 aucun film ni aucune série. Vous devez disposer d'un abonnement auprès d'un fournisseur de contenus
@@ -51,7 +51,7 @@ channels, pinned categories, multiple accounts and instant channel switching.
 
 Quick QR code login from your phone, and live TV pause.
 
-Free trial, then a yearly subscription or a one-time lifetime unlock.
+The essentials are free, with no time limit. All Premium options are included at first, then available with a yearly subscription or a one-time lifetime unlock.
 
 IMPORTANT: Alf TV Pro IPTV is a player only. It does not include or provide any channels, movies or series.
 You need a subscription from an authorized content provider. The publisher is not affiliated with any
@@ -69,7 +69,7 @@ y búsqueda, la guía de programación (ahora y después), películas y series, 
 
 Conexión rápida con código QR desde tu móvil y pausa del directo.
 
-Prueba gratuita y después suscripción anual o acceso de por vida con un solo pago.
+Lo esencial es gratis, sin límite de tiempo. Todas las opciones Premium están incluidas al principio y después con suscripción anual o acceso de por vida con un solo pago.
 
 IMPORTANTE: Alf TV Pro IPTV es solo un reproductor. No incluye ni ofrece ningún canal, película ni serie.
 Necesitas una suscripción con un proveedor de contenidos autorizado. El editor no está afiliado a ningún
@@ -87,7 +87,7 @@ gli ultimi canali visti, le categorie fissate, più account e il cambio canale i
 
 Accesso rapido con codice QR dal telefono e pausa della diretta.
 
-Prova gratuita, poi abbonamento annuale o accesso a vita con un unico pagamento.
+L'essenziale è gratis, senza limiti di tempo. Tutte le opzioni Premium sono incluse all'inizio, poi con abbonamento annuale o accesso a vita con un unico pagamento.
 
 IMPORTANTE: Alf TV Pro IPTV è solo un lettore. Non include né fornisce alcun canale, film o serie.
 È necessario un abbonamento presso un fornitore di contenuti autorizzato. L'editore non è affiliato ad alcun
@@ -105,7 +105,7 @@ zuletzt gesehene Sender, angeheftete Kategorien, mehrere Konten und sofortiges U
 
 Schnellanmeldung per QR-Code über dein Handy und Pause im Live-TV.
 
-Kostenlos testen, danach Jahresabo oder lebenslanger Zugang mit einer einmaligen Zahlung.
+Das Wesentliche ist kostenlos, ohne Zeitlimit. Alle Premium-Optionen sind anfangs enthalten, danach per Jahresabo oder lebenslangem Zugang mit einer einmaligen Zahlung.
 
 WICHTIG: Alf TV Pro IPTV ist ausschließlich ein Player. Die App enthält und liefert keine Sender, Filme oder Serien.
 Du benötigst ein Abo bei einem autorisierten Inhalteanbieter. Der Herausgeber ist mit keinem Inhalteanbieter
@@ -123,7 +123,7 @@ e pesquisa, o guia de programação (agora e a seguir), filmes e séries, a reto
 
 Ligação rápida por código QR a partir do telemóvel e pausa do direto.
 
-Teste gratuito e depois subscrição anual ou acesso vitalício com um único pagamento.
+O essencial é gratuito, sem limite de tempo. Todas as opções Premium estão incluídas no início, depois com subscrição anual ou acesso vitalício com um único pagamento.
 
 IMPORTANTE: o Alf TV Pro IPTV é apenas um leitor. Não inclui nem fornece nenhum canal, filme ou série.
 Precisa de uma subscrição junto de um fornecedor de conteúdos autorizado. O editor não está afiliado a nenhum
@@ -141,7 +141,7 @@ Alf TV Pro IPTV مشغّل وسائط مصمَّم للاستخدام بجهاز
 
 تسجيل دخول سريع برمز QR من هاتفك، وإمكانية إيقاف البث المباشر مؤقتًا.
 
-فترة تجريبية مجانية، ثم اشتراك سنوي أو وصول مدى الحياة بدفعة واحدة.
+الأساسيات مجانية دون حد زمني. جميع خيارات بريميوم متاحة في البداية، ثم عبر اشتراك سنوي أو وصول مدى الحياة بدفعة واحدة.
 
 مهم: Alf TV Pro IPTV مشغّل فقط. لا يحتوي على أي قنوات أو أفلام أو مسلسلات ولا يوفّرها.
 يلزمك اشتراك لدى مزوّد محتوى مرخَّص. الناشر غير مرتبط بأي مزوّد محتوى ولا يؤيّد بثّ المحتوى
@@ -160,7 +160,7 @@ ostatnio oglądanych kanałów, przypiętych kategorii, wielu kont i błyskawicz
 Szybkie logowanie kodem QR z telefonu i pauza w telewizji na żywo. Czytelne komunikaty, gdy subskrypcja wygasła
 lub link przestał działać.
 
-Bezpłatny okres próbny, potem subskrypcja roczna albo dożywotni dostęp za jednorazową opłatą.
+Podstawowe funkcje są bezpłatne, bez limitu czasu. Wszystkie opcje Premium są na początku w zestawie, a potem dostępne w subskrypcji rocznej lub z dożywotnim dostępem za jednorazową opłatą.
 
 WAŻNE: Alf TV Pro IPTV jest wyłącznie odtwarzaczem. Nie zawiera ani nie dostarcza żadnych kanałów, filmów ani seriali.
 Potrzebujesz subskrypcji u autoryzowanego dostawcy treści. Wydawca nie jest powiązany z żadnym dostawcą treści
@@ -170,7 +170,7 @@ i nie popiera rozpowszechniania treści bez zgody właścicieli praw.
 Alf TV Pro is a player only and ships with no content. To test it, choose « M3U link » on the login screen and enter this
 demo playlist (royalty-free test streams and Creative Commons films by the Blender Foundation):
 https://raw.githubusercontent.com/alfsolaire/Lexia-pro/claude/fire-tv-application-nh4a6i/docs/demo/alftvpro-demo.m3u
-The free trial starts on first launch; the yearly subscription and the lifetime unlock are in-app purchases.
+All Premium options are included for the first days after installation. After that the app stays free (live TV, movies, series, search, TV guide); the yearly subscription and the lifetime unlock are optional in-app purchases that unlock Premium.
 
 ## Version 1.9 : phrase à ajouter à chaque description longue (podcasts)
 - FR : Podcasts : parcourez les tendances et les catégories, recherchez un podcast ou ajoutez un flux RSS, abonnez-vous et écoutez avec reprise, avance de 30 s et choix de la vitesse.

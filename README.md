@@ -26,6 +26,9 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 - **Podcasts** (1.9) : tendances et catégories de l'annuaire public Apple Podcasts, recherche, ajout d'un flux RSS, abonnements ; lecteur avec reprise, ±30 s, vitesse (▲/▼), épisodes écoutés marqués. Plan : `docs/podcasts-plan.md`.
 - **Codes cadeaux** (1.10) : « 🎁 J'ai un code » sur l'écran de l'offre et sur l'accueil ; 1 mois, 3 mois, 1 an ou à vie, renouvelables ou non (voir plus bas).
 - **Codes courts** (1.11) : `ALF-7K3Q-9XMP`, 8 caractères à taper à la télécommande, vérifiés en ligne et gérés dans la console Loyer Malin ; l'accès reste valable hors ligne jusqu'à sa fin.
+- **Gratuit / Premium** (1.12) : chaînes, films, séries, recherche, guide et connexion par QR code toujours gratuits, 3 favoris ; pause du direct, plusieurs comptes, favoris illimités, catégories épinglées, podcasts, reprise et derniers vus en Premium. Partage et jours offerts lus sur `https://gestion.loyermalin.fr/api/alftv/reglages`.
+- **Guide pour les liens M3U** (1.12) : fichier XMLTV annoncé par la playlist (`url-tvg`), compressé ou non.
+- **Fiche des films** (1.12) : année, durée, genre, note, résumé et acteurs du film sélectionné (comptes Xtream).
 - **Échec d'achat expliqué** (1.10) : annulé, offre pas encore publiée, achats indisponibles sur l'appareil, pas de réseau…
 - **Version Google Play** (1.10) : variante `play` (Android TV / Google TV) avec Google Play Billing.
 - Infos du compte : date d'expiration, nombre de connexions.
@@ -45,7 +48,7 @@ Deux versions sont compilées :
 | Fichier | Identifiant | Usage |
 |---|---|---|
 | `LexiaPlayer.apk` | `com.lexia.player` | Installation directe (Downloader), sans achat |
-| `AlfTVPro-amazon.apk` | `com.alftv.pro` | Amazon Appstore : essai gratuit (durée réglée dans la console), puis abonnement annuel (4,99 €) ou accès à vie (19,99 €) |
+| `AlfTVPro-amazon.apk` | `com.alftv.pro` | Amazon Appstore : gratuit sans limite de temps, Premium offert au départ (durée et options réglées dans la console), puis abonnement annuel (4,99 €) ou accès à vie (19,99 €) |
 | `AlfTVPro-play.aab` | `com.alftv.pro` | Google Play (Android TV / Google TV) : mêmes offres, Google Play Billing ; à envoyer sur la Play Console |
 | `AlfTVPro-play.apk` | `com.alftv.pro` | La version Play en APK, pour un essai par ADB (achats inactifs hors Play Store) |
 
