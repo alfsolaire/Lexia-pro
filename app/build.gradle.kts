@@ -52,6 +52,8 @@ android {
     }
 
     buildTypes {
+        // Essai à côté de l'appli installée, sans y toucher.
+        debug { applicationIdSuffix = ".essai" }
         release {
             // Réduction du code et des ressources : l'APK Amazon doit rester sous 10 Mo.
             isMinifyEnabled = true

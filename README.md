@@ -28,6 +28,7 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 - **Codes courts** (1.11) : `ALF-7K3Q-9XMP`, 8 caractères à taper à la télécommande, vérifiés en ligne et gérés dans la console Loyer Malin ; l'accès reste valable hors ligne jusqu'à sa fin.
 - **Gratuit / Premium** (1.12) : chaînes, films, séries, recherche, guide et connexion par QR code toujours gratuits, 3 favoris ; pause du direct, plusieurs comptes, favoris illimités, catégories épinglées, podcasts, reprise et derniers vus en Premium. Partage et jours offerts lus sur `https://gestion.loyermalin.fr/api/alftv/reglages`.
 - **Guide pour les liens M3U** (1.12) : fichier XMLTV annoncé par la playlist (`url-tvg`), compressé ou non.
+- **Guide TV** (1.12, Premium) : grille de toutes les chaînes sur trois heures, filtre par pays puis par catégorie ; pays déduit de `tvg-country`, du nom de la catégorie ou de la chaîne, ou de l'identifiant du guide.
 - **Fiche des films** (1.12) : année, durée, genre, note, résumé et acteurs du film sélectionné (comptes Xtream).
 - **Échec d'achat expliqué** (1.10) : annulé, offre pas encore publiée, achats indisponibles sur l'appareil, pas de réseau…
 - **Version Google Play** (1.10) : variante `play` (Android TV / Google TV) avec Google Play Billing.

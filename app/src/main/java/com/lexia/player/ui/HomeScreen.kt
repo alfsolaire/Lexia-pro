@@ -49,6 +49,7 @@ fun HomeScreen(
     onOpen: (ContentType) -> Unit,
     onAccounts: () -> Unit,
     onEditSource: () -> Unit,
+    onGuide: () -> Unit,
     onPodcasts: () -> Unit,
 ) {
     val config = remember { prefs.load() }
@@ -192,8 +193,9 @@ fun HomeScreen(
             Spacer(Modifier.height(20.dp))
         }
         val tileHeight = if (sourceError != null) 120.dp else 230.dp
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
             HomeTile(S.liveTv, "📺", Modifier.weight(1f).height(tileHeight).focusRequester(firstFocus)) { onOpen(ContentType.LIVE) }
+            HomeTile(S.tvGuide, "📅", Modifier.weight(1f).height(tileHeight)) { onGuide() }
             HomeTile(S.movies, "🎬", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.MOVIE) }
             HomeTile(S.series, "🎞", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.SERIES) }
             HomeTile(S.podcasts, "🎙", Modifier.weight(1f).height(tileHeight)) { onPodcasts() }
@@ -233,7 +235,7 @@ private fun HomeTile(title: String, emoji: String, modifier: Modifier, onClick: 
         ) {
             Text(emoji, fontSize = 64.sp)
             Spacer(Modifier.height(12.dp))
-            Text(title, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

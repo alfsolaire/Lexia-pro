@@ -18,7 +18,7 @@ import javax.xml.parsers.SAXParserFactory
  */
 object Xmltv {
     const val AHEAD_MS = 6 * 60 * 60 * 1000L
-    private const val MAX_DESCRIPTION = 240
+    const val MAX_DESCRIPTION = 240
 
     /** Adresses du guide annoncées dans la première ligne de la playlist. */
     fun guideUrls(header: String): List<String> =
@@ -30,9 +30,9 @@ object Xmltv {
     fun normalize(s: String): String = s.lowercase().filter { !it.isWhitespace() }
 
     /** [wanted] : identifiants et noms normalisés de la playlist. Résultat : émissions par clé de [wanted]. */
-    fun parse(input: InputStream, wanted: Set<String>, now: Long): Map<String, List<EpgEntry>> {
+    fun parse(input: InputStream, wanted: Set<String>, now: Long, maxDescription: Int = MAX_DESCRIPTION): Map<String, List<EpgEntry>> {
         val stream = unzip(input)
-        val handler = Handler(wanted, now, now + AHEAD_MS)
+        val handler = Handler(wanted, GuideGrid.base(now), now + AHEAD_MS, maxDescription)
         SAXParserFactory.newInstance().newSAXParser().parse(InputSource(stream), handler)
         return handler.result.mapValues { (_, list) -> list.sortedBy { it.start }.distinctBy { it.start } }
     }
@@ -62,7 +62,7 @@ object Xmltv {
         return calendar.timeInMillis - offset
     }
 
-    private class Handler(val wanted: Set<String>, val from: Long, val to: Long) : DefaultHandler() {
+    private class Handler(val wanted: Set<String>, val from: Long, val to: Long, val maxDescription: Int) : DefaultHandler() {
         val result = HashMap<String, MutableList<EpgEntry>>()
 
         /** Identifiant du guide → clés de la playlist (par identifiant, sinon par nom affiché). */
@@ -96,7 +96,7 @@ object Xmltv {
                     programme = target
                 }
                 "title" -> capture = programme != null && title == null
-                "desc" -> capture = programme != null && description == null
+                "desc" -> capture = maxDescription > 0 && programme != null && description == null
             }
             if (capture) text.setLength(0)
         }
@@ -110,7 +110,7 @@ object Xmltv {
                 "display-name" -> if (capture) channel?.let { link(it, normalize(text.toString())) }
                 "channel" -> channel = null
                 "title" -> if (capture) title = text.toString().trim().ifEmpty { null }
-                "desc" -> if (capture) description = text.toString().trim().take(MAX_DESCRIPTION).ifEmpty { null }
+                "desc" -> if (capture) description = text.toString().trim().take(maxDescription).ifEmpty { null }
                 "programme" -> {
                     val target = programme
                     val name = title

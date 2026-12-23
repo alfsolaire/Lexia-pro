@@ -16,6 +16,8 @@ data class Content(
     val podcast: Boolean = false,
     /** Identifiant de la chaîne dans le guide (playlist M3U). */
     val tvgId: String? = null,
+    /** Pays annoncé par la playlist (tvg-country). */
+    val country: String? = null,
 )
 
 /** Fiche d'un film. */
@@ -61,6 +63,9 @@ interface IptvProvider {
 
     /** true si la source fournit un guide des programmes. */
     val hasGuide: Boolean get() = false
+
+    /** Programme de toutes les chaînes, à lire avec [GuideStore.entries]. */
+    suspend fun fullGuide(): Map<String, List<EpgEntry>> = emptyMap()
 
     /** Résumé, genre, année… d'un film (null : non fourni). */
     suspend fun movieInfo(movie: Content): MovieInfo? = null

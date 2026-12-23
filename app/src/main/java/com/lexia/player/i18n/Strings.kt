@@ -99,6 +99,8 @@ interface Strings {
     fun trialEnded(days: Int): String
     val chooseOffer: String
     val premiumTitle: String
+    val tvGuide: String
+    val otherCountries: String
     val goPremium: String
     val freeVersion: String
     val continueFree: String

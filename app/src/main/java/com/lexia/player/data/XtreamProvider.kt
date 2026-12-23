@@ -78,7 +78,7 @@ class XtreamProvider(
         ContentType.LIVE -> parseArray(Http.get(api("get_live_streams"))).objects().map {
             val id = it.optString("stream_id")
             Content(id, it.optString("name"), it.str("stream_icon"), it.optString("category_id"), type,
-                "$base/live/$user/$pass/$id.$liveFormat")
+                "$base/live/$user/$pass/$id.$liveFormat", tvgId = it.str("epg_channel_id"))
         }
         ContentType.MOVIE -> parseArray(Http.get(api("get_vod_streams"))).objects().map {
             val id = it.optString("stream_id")
@@ -121,6 +121,14 @@ class XtreamProvider(
     }
 
     override val hasGuide: Boolean get() = true
+
+    private val guide = GuideStore()
+
+    override suspend fun fullGuide(): Map<String, List<EpgEntry>> {
+        val u = URLEncoder.encode(username, "UTF-8")
+        val p = URLEncoder.encode(password, "UTF-8")
+        return guide.load(listOf("$base/xmltv.php?username=$u&password=$p"), items(ContentType.LIVE))
+    }
 
     private val movieCache = java.util.concurrent.ConcurrentHashMap<String, MovieInfo>()
 

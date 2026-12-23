@@ -27,6 +27,7 @@ import com.lexia.player.player.PlayerActivity
 import com.lexia.player.ui.AccountsScreen
 import com.lexia.player.ui.Bg
 import com.lexia.player.ui.BrowseScreen
+import com.lexia.player.ui.GuideScreen
 import com.lexia.player.ui.HomeScreen
 import com.lexia.player.ui.LexiaTheme
 import com.lexia.player.ui.LoginScreen
@@ -43,6 +44,7 @@ private sealed interface Screen {
     data object Home : Screen { override val key = "home" }
     data class Browse(val type: ContentType) : Screen { override val key get() = "browse-$type" }
     data class Series(val series: Content) : Screen { override val key get() = "series-${series.id}" }
+    data object Guide : Screen { override val key = "guide" }
     data object Podcasts : Screen { override val key = "podcasts" }
     data class PodcastDetail(val podcast: Podcast) : Screen { override val key get() = "podcast-${podcast.feedUrl}" }
 }
@@ -111,6 +113,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onOpen = { stack.add(Screen.Browse(it)) },
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
+                    onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide) },
                     onPodcasts = { if (Licensing.ask(Feature.PODCASTS)) stack.add(Screen.Podcasts) },
                 )
                 is Screen.Browse -> BrowseScreen(
@@ -119,6 +122,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
                 )
                 is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
+                Screen.Guide -> GuideScreen(onPlay) { stack.add(Screen.Login(blank = false)) }
                 Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }
                 is Screen.PodcastDetail -> PodcastDetailScreen(current.podcast, prefs, onPlay)
             }

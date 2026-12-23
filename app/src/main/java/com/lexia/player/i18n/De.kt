@@ -85,6 +85,8 @@ object De : Strings {
 
     override fun trialEnded(days: Int) = "Deine $days geschenkten Premium-Tage sind vorbei. Die App bleibt kostenlos nutzbar."
     override val chooseOffer = "Alles andere ist kostenlos, ohne Zeitlimit. Konten, Favoriten und Einstellungen bleiben erhalten."
+    override val tvGuide = "TV-Guide"
+    override val otherCountries = "Andere"
     override val premiumTitle = "⭐ Alf TV Pro Premium"
     override val goPremium = "⭐ Premium holen"
     override val freeVersion = "Kostenlose Version"
@@ -100,6 +102,7 @@ object De : Strings {
         "podcasts" -> "Podcasts"
         "reprise" -> "Filme und Serien fortsetzen"
         "recents" -> "Letzte Sender und zuletzt gesehen"
+        "guide_tv" -> "Kompletter TV-Guide nach Land"
         else -> id
     }
     override val yearly = "Jährlich"

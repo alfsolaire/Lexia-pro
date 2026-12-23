@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -40,12 +41,12 @@ fun PaywallScreen(offer: Offer) {
         return
     }
     Column(
-        modifier = Modifier.fillMaxSize().background(Bg).padding(56.dp),
+        modifier = Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(APP_TITLE, color = TextMain, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(16.dp))
+        Text(APP_TITLE, color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
         Text(
             when (offer) {
                 Offer.TrialEnded -> S.trialEnded(Licensing.trialDays)
@@ -54,15 +55,15 @@ fun PaywallScreen(offer: Offer) {
                     if (offer.feature == Feature.FAVORITES) S.favoritesLimit(Licensing.plan.maxFavorites)
                     else S.premiumOnly(S.featureName(offer.feature.id))
             },
-            color = TextMain, fontSize = 22.sp, textAlign = TextAlign.Center,
+            color = TextMain, fontSize = 20.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             Feature.entries.filter { it.ready && it in Licensing.plan.paid }
                 .joinToString("  ·  ") { S.featureName(it.id) } + "\n" + S.chooseOffer,
-            color = TextDim, fontSize = 17.sp, textAlign = TextAlign.Center,
+            color = TextDim, fontSize = 15.sp, textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             OfferCard(
                 title = S.yearly,
@@ -96,7 +97,7 @@ fun PaywallScreen(offer: Offer) {
 private fun OfferCard(title: String, price: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FocusCard(onClick = onClick, modifier = modifier.width(300.dp)) {
         Column(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(title, color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)

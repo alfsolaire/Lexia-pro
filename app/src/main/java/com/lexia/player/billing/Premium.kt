@@ -15,6 +15,7 @@ enum class Feature(val id: String, /** false : pas encore dans l'appli, jamais a
     PODCASTS("podcasts"),
     RESUME("reprise"),
     RECENTS("recents"),
+    GUIDE("guide_tv"),
 }
 
 /** Pourquoi l'écran de l'offre s'ouvre. */
