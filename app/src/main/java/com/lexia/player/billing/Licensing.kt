@@ -25,7 +25,6 @@ import java.util.Locale
 
 /** Essai gratuit puis abonnement annuel ou achat à vie (versions boutique), ou code cadeau. */
 object Licensing {
-    const val TRIAL_DAYS = 7
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     /** Liste publique des codes renouvelables arrêtés (release « codes » du dépôt). */
     private const val STOP_LIST_URL = "https://github.com/alfsolaire/Lexia-pro/releases/download/codes/codes-arretes.json"
@@ -55,6 +54,11 @@ object Licensing {
 
     val unlocked: Boolean get() = lifetime || yearly || giftActive
 
+    /** Durée d'essai accordée à cet appareil (réglée dans la console, voir [TrialDays]). */
+    var trialDays by mutableStateOf(TrialDays.DEFAULT)
+        private set
+    private var trialFetchedAt = 0L
+
     private var trialStart = 0L
     private var initialized = false
     private lateinit var sp: SharedPreferences
@@ -77,11 +81,13 @@ object Licensing {
         val stored = sp.getLong("trial_start", 0L)
         trialStart = if (stored > 0) minOf(stored, installed) else installed
         sp.edit().putLong("trial_start", trialStart).apply()
+        trialDays = TrialDays.effective(sp.getInt("trial_days", 0))
         gift = loadGift()
         shortGift = sp.getString("short_token", null)?.let { ShortCodes.verifyToken(it, deviceId()) }
         if (requiresPurchase) {
             checkStopListDaily()
             recheckShortDaily()
+            refreshTrialDays()
         }
 
         BillingBackend.init(
@@ -108,10 +114,26 @@ object Licensing {
         )
     }
 
-    fun daysLeft(): Int {
-        val elapsed = System.currentTimeMillis() - trialStart
-        val left = TRIAL_DAYS - (elapsed / DAY_MS).toInt()
-        return left.coerceIn(0, TRIAL_DAYS)
+    fun daysLeft(): Int = TrialDays.left(trialStart, System.currentTimeMillis(), trialDays)
+
+    /** Au démarrage et à l'écran de fin d'essai : durée réglée dans la console. En silence, sans rien envoyer. */
+    fun refreshTrialDays() {
+        if (!requiresPurchase || lifetime || yearly) return
+        val now = System.currentTimeMillis()
+        if (now - trialFetchedAt in 0 until 60_000L) return
+        trialFetchedAt = now
+        scope.launch {
+            val received = withContext(Dispatchers.IO) {
+                runCatching {
+                    val client = Http.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
+                    val request = Request.Builder().url(TrialDays.URL).header("User-Agent", Http.USER_AGENT).build()
+                    client.newCall(request).execute().use { TrialDays.parse(it.code, it.body?.string().orEmpty()) }
+                }.getOrNull()
+            } ?: return@launch
+            val days = TrialDays.merge(sp.getInt("trial_days", 0), received)
+            sp.edit().putInt("trial_days", days).apply()
+            trialDays = days
+        }
     }
 
     /** true quand l'essai est terminé et qu'aucune offre n'est active. */

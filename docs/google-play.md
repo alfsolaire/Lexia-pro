@@ -4,7 +4,7 @@ Fichier à envoyer : `AlfTVPro-play.aab` de la release « latest » (CI). Identi
 
 ## Ce que fait l'appli (variante `play`)
 
-- Essai de 7 jours compté par l'appli, puis écran de l'offre (comme sur Amazon) ; codes cadeaux acceptés.
+- Essai gratuit compté par l'appli (durée réglée dans la console, 30 jours au départ), puis écran de l'offre (comme sur Amazon) ; codes cadeaux acceptés.
 - Google Play Billing 8 : abonnement `com.alftv.pro.yearly` et produit intégré `com.alftv.pro.unlock`,
   achats acquittés automatiquement, « Restaurer mes achats ».
 - Pas d'auto-mise à jour par APK ; cible API 35 ; manifeste TV (`leanback`/`touchscreen` non requis,

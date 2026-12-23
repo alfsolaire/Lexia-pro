@@ -32,6 +32,7 @@ import com.lexia.player.billing.Licensing
 fun PaywallScreen() {
     val buyFocus = remember { FocusRequester() }
     var showGift by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { Licensing.refreshTrialDays() }
     if (showGift) {
         GiftCodeScreen(onClose = { showGift = false })
         return
@@ -44,7 +45,7 @@ fun PaywallScreen() {
         Text(APP_TITLE, color = TextMain, fontSize = 44.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         Text(
-            S.trialEnded(Licensing.TRIAL_DAYS),
+            S.trialEnded(Licensing.trialDays),
             color = TextMain, fontSize = 22.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))

@@ -11,12 +11,12 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.11.0"
+        versionCode = 23
+        versionName = "1.12.0"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).
-    // Version « amazon » : publiée sur l'Amazon Appstore, essai de 7 jours puis déblocage payant.
+    // Version « amazon » : publiée sur l'Amazon Appstore, essai gratuit puis déblocage payant.
     // Les codes cadeaux (billing/GiftCodes.kt) débloquent les versions amazon et play.
     flavorDimensions += "store"
     productFlavors {
@@ -28,7 +28,7 @@ android {
             dimension = "store"
             applicationId = "com.alftv.pro"
         }
-        // Version « play » : Google Play Store (Android TV / Google TV), essai de 7 jours puis Google Play Billing.
+        // Version « play » : Google Play Store (Android TV / Google TV), essai gratuit puis Google Play Billing.
         // Google Play Billing 8 demande Android 6 (API 23) ; Google Play exige une cible récente (API 35).
         create("play") {
             dimension = "store"

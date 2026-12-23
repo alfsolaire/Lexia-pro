@@ -45,7 +45,7 @@ Deux versions sont compilées :
 | Fichier | Identifiant | Usage |
 |---|---|---|
 | `LexiaPlayer.apk` | `com.lexia.player` | Installation directe (Downloader), sans achat |
-| `AlfTVPro-amazon.apk` | `com.alftv.pro` | Amazon Appstore : essai 7 jours, puis abonnement annuel (4,99 €) ou accès à vie (19,99 €) |
+| `AlfTVPro-amazon.apk` | `com.alftv.pro` | Amazon Appstore : essai gratuit (durée réglée dans la console), puis abonnement annuel (4,99 €) ou accès à vie (19,99 €) |
 | `AlfTVPro-play.aab` | `com.alftv.pro` | Google Play (Android TV / Google TV) : mêmes offres, Google Play Billing ; à envoyer sur la Play Console |
 | `AlfTVPro-play.apk` | `com.alftv.pro` | La version Play en APK, pour un essai par ADB (achats inactifs hors Play Store) |
 
@@ -99,12 +99,12 @@ espaces et minuscules acceptés). Créés, suivis et arrêtés dans la **console
 - Messages clairs : code inconnu, arrêté, expiré, trop d'appareils, trop d'essais, pas d'Internet, serveur en panne.
 - Clé publique du serveur (`GET /api/alftv/cle`) : constante `SERVER_PUBLIC_KEY` de `ShortCodes.kt`, jamais lue
   au démarrage. Tant qu'elle est vide, aucun code court n'est accepté.
-- Les codes longs restent valables (saisie et QR code). Un achat et l'essai de 7 jours ne sont jamais touchés.
+- Les codes longs restent valables (saisie et QR code). Un achat et l'essai gratuit ne sont jamais touchés.
 
 ## Google Play (1.10)
 
 Variante `play` : identifiant `com.alftv.pro`, cible API 35, Android 6 minimum (Google Play Billing 8),
-essai de 7 jours dans l'appli, abonnement `com.alftv.pro.yearly` (forfait de base annuel) et produit intégré
+essai gratuit dans l'appli (durée réglée dans la console), abonnement `com.alftv.pro.yearly` (forfait de base annuel) et produit intégré
 `com.alftv.pro.unlock` (à vie), achats acquittés, « Restaurer mes achats ». Pas de mise à jour par APK (Play s'en charge).
 Manifeste TV : `leanback` et `touchscreen` non requis, bannière 320 × 180, `LEANBACK_LAUNCHER`.
 
