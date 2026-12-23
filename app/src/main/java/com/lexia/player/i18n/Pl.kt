@@ -39,7 +39,7 @@ object Pl : Strings {
     override val connect = "Zaloguj się"
 
     override fun accountLabel(name: String) = "Konto: $name"
-    override fun trialDaysLeft(days: Int) = if (days > 1) "Bezpłatny okres próbny: pozostało dni: $days" else "Bezpłatny okres próbny: został $days dzień"
+    override fun trialDaysLeft(days: Int) = if (days > 1) "Premium w prezencie: pozostało dni: $days" else "Premium w prezencie: został $days dzień"
     override fun yearlyButton(price: String) = "Roczny ($price/rok)"
     override fun lifetimeButton(price: String) = "Dożywotni ($price)"
     override val liveTv = "Telewizja na żywo"
@@ -83,8 +83,25 @@ object Pl : Strings {
     override val delete = "Usuń"
     override val addAccount = "+ Dodaj konto"
 
-    override fun trialEnded(days: Int) = "Twój bezpłatny okres próbny ($days dni) dobiegł końca."
-    override val chooseOffer = "Wybierz plan, aby kontynuować. Twoje konta, ulubione i ustawienia zostaną zachowane."
+    override fun trialEnded(days: Int) = "Podarowany okres Premium ($days dni) dobiegł końca. Aplikacja nadal działa bezpłatnie."
+    override val chooseOffer = "Cała reszta jest bezpłatna, bez limitu czasu. Twoje konta, ulubione i ustawienia zostaną zachowane."
+    override val premiumTitle = "⭐ Alf TV Pro Premium"
+    override val goPremium = "⭐ Przejdź na Premium"
+    override val freeVersion = "Wersja bezpłatna"
+    override val continueFree = "Kontynuuj bezpłatnie"
+    override fun premiumOnly(feature: String) = "⭐ $feature: w Premium"
+    override fun favoritesLimit(max: Int) = "⭐ Masz już $max ulubionych. Z Premium nie ma limitu."
+    override fun featureName(id: String) = when (id) {
+        "multi_ecran" -> "2 lub 4 kanały na ekranie"
+        "pause_direct" -> "Pauza na żywo"
+        "comptes" -> "Wiele kont"
+        "favoris" -> "Ulubione bez limitu"
+        "epingles" -> "Przypięte kategorie"
+        "podcasts" -> "Podcasty"
+        "reprise" -> "Wznawianie filmów i seriali"
+        "recents" -> "Ostatnie kanały i ostatnio oglądane"
+        else -> id
+    }
     override val yearly = "Roczny"
     override fun perYear(price: String) = "$price / rok"
     override val yearlyDetail = "Odnawiany co roku,\nmożesz zrezygnować w każdej chwili"

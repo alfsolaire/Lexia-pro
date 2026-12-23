@@ -25,11 +25,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
+import com.lexia.player.billing.Offer
 
-/** Affiché à la fin de l'essai gratuit tant que l'application n'est pas achetée. */
+/** L'offre Premium : fin des jours offerts, option payante touchée, ou bouton de l'accueil. Toujours fermable. */
 @Composable
-fun PaywallScreen() {
+fun PaywallScreen(offer: Offer) {
     val buyFocus = remember { FocusRequester() }
     var showGift by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { Licensing.refreshTrialDays() }
@@ -45,12 +47,19 @@ fun PaywallScreen() {
         Text(APP_TITLE, color = TextMain, fontSize = 44.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         Text(
-            S.trialEnded(Licensing.trialDays),
+            when (offer) {
+                Offer.TrialEnded -> S.trialEnded(Licensing.trialDays)
+                Offer.Choose -> S.premiumTitle
+                is Offer.Locked ->
+                    if (offer.feature == Feature.FAVORITES) S.favoritesLimit(Licensing.plan.maxFavorites)
+                    else S.premiumOnly(S.featureName(offer.feature.id))
+            },
             color = TextMain, fontSize = 22.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            S.chooseOffer,
+            Feature.entries.filter { it.ready && it in Licensing.plan.paid }
+                .joinToString("  ·  ") { S.featureName(it.id) } + "\n" + S.chooseOffer,
             color = TextDim, fontSize = 17.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
@@ -71,6 +80,7 @@ fun PaywallScreen() {
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            TvButton(S.continueFree, { Licensing.closeOffer() })
             TvButton(S.restorePurchases, { Licensing.restore() })
             TvButton(S.giftHaveCode, { showGift = true })
         }

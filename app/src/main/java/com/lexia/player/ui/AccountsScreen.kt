@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lexia.player.billing.Feature
+import com.lexia.player.billing.Licensing
 import com.lexia.player.data.LoginConfig
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
@@ -58,7 +60,9 @@ fun AccountsScreen(
             itemsIndexed(accounts) { index, account ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     FocusCard(
-                        onClick = {
+                        onClick = click@{
+                            // En gratuit : un seul compte à la fois. Les autres restent enregistrés.
+                            if (currentId != null && account.id != currentId && !Licensing.ask(Feature.ACCOUNTS)) return@click
                             prefs.switchTo(account.id)
                             Session.provider = Session.build(account.config, prefs)
                             onSwitched()

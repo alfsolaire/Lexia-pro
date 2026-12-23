@@ -143,7 +143,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
                     Image(
                         bitmap = qr,
                         contentDescription = S.qrDescription,
-                        modifier = Modifier.size(170.dp).background(Color.White, RoundedCornerShape(8.dp)).padding(6.dp),
+                        modifier = Modifier.size(210.dp).background(Color.White, RoundedCornerShape(8.dp)).padding(6.dp),
                     )
                     Spacer(Modifier.width(18.dp))
                     Column {

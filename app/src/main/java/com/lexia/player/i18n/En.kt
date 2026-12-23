@@ -39,7 +39,7 @@ object En : Strings {
     override val connect = "Sign in"
 
     override fun accountLabel(name: String) = "Account: $name"
-    override fun trialDaysLeft(days: Int) = if (days > 1) "Free trial: $days days left" else "Free trial: $days day left"
+    override fun trialDaysLeft(days: Int) = if (days > 1) "Premium included: $days days left" else "Premium included: $days day left"
     override fun yearlyButton(price: String) = "Yearly ($price/year)"
     override fun lifetimeButton(price: String) = "Lifetime ($price)"
     override val liveTv = "Live TV"
@@ -83,8 +83,25 @@ object En : Strings {
     override val delete = "Delete"
     override val addAccount = "+ Add an account"
 
-    override fun trialEnded(days: Int) = "Your $days-day free trial has ended."
-    override val chooseOffer = "Choose your plan to continue. Your accounts, favorites and settings are kept."
+    override fun trialEnded(days: Int) = "Your $days free days of Premium are over. The app stays free to use."
+    override val chooseOffer = "Everything else is free, with no time limit. Your accounts, favorites and settings are kept."
+    override val premiumTitle = "⭐ Alf TV Pro Premium"
+    override val goPremium = "⭐ Get Premium"
+    override val freeVersion = "Free version"
+    override val continueFree = "Continue for free"
+    override fun premiumOnly(feature: String) = "⭐ $feature: with Premium"
+    override fun favoritesLimit(max: Int) = "⭐ You have reached $max favorites. Premium makes them unlimited."
+    override fun featureName(id: String) = when (id) {
+        "multi_ecran" -> "2 or 4 channels on screen"
+        "pause_direct" -> "Live TV pause"
+        "comptes" -> "Multiple accounts"
+        "favoris" -> "Unlimited favorites"
+        "epingles" -> "Pinned categories"
+        "podcasts" -> "Podcasts"
+        "reprise" -> "Resume movies and series"
+        "recents" -> "Recent channels and recently watched"
+        else -> id
+    }
     override val yearly = "Yearly"
     override fun perYear(price: String) = "$price / year"
     override val yearlyDetail = "Renews every year,\ncancel anytime"

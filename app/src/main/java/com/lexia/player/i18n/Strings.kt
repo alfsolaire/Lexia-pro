@@ -98,6 +98,15 @@ interface Strings {
     // Offres
     fun trialEnded(days: Int): String
     val chooseOffer: String
+    val premiumTitle: String
+    val goPremium: String
+    val freeVersion: String
+    val continueFree: String
+    fun premiumOnly(feature: String): String
+    fun favoritesLimit(max: Int): String
+
+    /** Nom d'une option payante ([com.lexia.player.billing.Feature.id]). */
+    fun featureName(id: String): String
     val yearly: String
     fun perYear(price: String): String
     val yearlyDetail: String

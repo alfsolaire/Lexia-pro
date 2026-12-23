@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
 import coil.imageLoader
 import coil.request.ImageRequest
+import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.ContentType
@@ -77,7 +78,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (PlayQueue.items.isEmpty() || Licensing.locked) {
+        if (PlayQueue.items.isEmpty()) {
             finish()
             return
         }
@@ -192,7 +193,8 @@ class PlayerActivity : ComponentActivity() {
         if (item.type != ContentType.SERIES && !item.podcast) prefs.addRecent(item.type, favoriteKey(item))
         showArtwork(item)
 
-        val resumeAt = if (item.type == ContentType.LIVE) null else prefs.resumePosition(url)
+        val savedAt = if (item.type == ContentType.LIVE) null else prefs.resumePosition(url)
+        val resumeAt = savedAt?.takeIf { Licensing.has(Feature.RESUME) }
         player?.run {
             if (resumeAt != null) setMediaItem(mediaItemFor(url), resumeAt) else setMediaItem(mediaItemFor(url))
             prepare()
@@ -225,6 +227,8 @@ class PlayerActivity : ComponentActivity() {
             }
         } else if (resumeAt != null) {
             showOverlay("${item.name}\n" + S.resumeAt(formatTime(resumeAt)), 4000)
+        } else if (savedAt != null) {
+            showOverlay("${item.name}\n" + S.premiumOnly(S.featureName(Feature.RESUME.id)), 4000)
         } else {
             showOverlay(item.name, 3500)
         }
@@ -343,6 +347,11 @@ class PlayerActivity : ComponentActivity() {
         val url = current?.url ?: return
         if (!playWhenReady) {
             pausedAt = System.currentTimeMillis()
+            if (!Licensing.has(Feature.LIVE_PAUSE)) {
+                // Gratuit : l'image se fige, puis on revient au direct.
+                showOverlay(S.paused + "\n" + S.premiumOnly(S.featureName(Feature.LIVE_PAUSE.id)), 600_000)
+                return
+            }
             if (!inTimeshift && recorder == null && !url.contains(".m3u8", ignoreCase = true)) {
                 val maxBytes = minOf(MAX_TIMESHIFT_BYTES, cacheDir.usableSpace - 300L * 1024 * 1024)
                 if (maxBytes > 50L * 1024 * 1024) {
@@ -359,6 +368,10 @@ class PlayerActivity : ComponentActivity() {
         if (pausedAt == 0L) return
         val pausedFor = System.currentTimeMillis() - pausedAt
         pausedAt = 0
+        if (!Licensing.has(Feature.LIVE_PAUSE)) {
+            play(PlayQueue.index)
+            return
+        }
         val rec = recorder
         when {
             rec != null && !inTimeshift -> {

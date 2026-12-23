@@ -120,6 +120,25 @@ class XtreamProvider(
         return SeriesDetails(info?.str("plot"), info?.str("cover"), seasons)
     }
 
+    override val hasGuide: Boolean get() = true
+
+    private val movieCache = java.util.concurrent.ConcurrentHashMap<String, MovieInfo>()
+
+    override suspend fun movieInfo(movie: Content): MovieInfo? {
+        movieCache[movie.id]?.let { return it }
+        val json = JSONTokener(Http.get(api("get_vod_info", "&vod_id=${movie.id}"))).nextValue() as? JSONObject
+        val info = json?.optJSONObject("info") ?: return null
+        val date = info.str("releasedate") ?: info.str("release_date")
+        return MovieInfo(
+            plot = info.str("plot") ?: info.str("description"),
+            genre = info.str("genre"),
+            year = date?.let { Regex("""\d{4}""").find(it)?.value },
+            duration = info.str("duration")?.takeIf { it.any { c -> c in '1'..'9' } },
+            rating = info.str("rating")?.toDoubleOrNull()?.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
+            cast = info.str("cast") ?: info.str("actors"),
+        ).also { movieCache[movie.id] = it }
+    }
+
     override suspend fun shortEpg(channel: Content): List<EpgEntry> {
         if (channel.type != ContentType.LIVE) return emptyList()
         val now = System.currentTimeMillis()

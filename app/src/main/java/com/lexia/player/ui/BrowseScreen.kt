@@ -61,11 +61,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.lexia.player.player.PreviewPlayer
+import com.lexia.player.billing.Feature
+import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Category
 import com.lexia.player.data.Content
 import com.lexia.player.data.ContentType
 import com.lexia.player.data.EpgEntry
-import com.lexia.player.data.XtreamProvider
+import com.lexia.player.data.MovieInfo
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
@@ -100,8 +102,9 @@ fun BrowseScreen(
     var sortAlpha by remember { mutableStateOf(prefs.sortCategoriesAlpha) }
     val resumeTick = rememberResumeTick()
     val recents = remember(resumeTick, type) { prefs.recents(type) }
-    val progress = remember(resumeTick) { prefs.resumeProgress() }
-    val showEpg = type == ContentType.LIVE && provider is XtreamProvider
+    val canResume = Licensing.has(Feature.RESUME)
+    val progress = remember(resumeTick, canResume) { if (canResume) prefs.resumeProgress() else emptyMap() }
+    val showEpg = type == ContentType.LIVE && categories != null && provider.hasGuide
     var focusedChannel by remember { mutableStateOf<Content?>(null) }
     var epg by remember { mutableStateOf<List<EpgEntry>?>(null) }
     var epgFailed by remember { mutableStateOf(false) }
@@ -120,6 +123,21 @@ fun BrowseScreen(
             // Seul le guide échoue : la liste reste utilisable, avec un avertissement discret.
             epgFailed = true
             emptyList()
+        }
+    }
+
+    var focusedMovie by remember { mutableStateOf<Content?>(null) }
+    var movieInfo by remember { mutableStateOf<MovieInfo?>(null) }
+    LaunchedEffect(focusedMovie) {
+        movieInfo = null
+        val movie = focusedMovie?.takeIf { it.type == ContentType.MOVIE } ?: return@LaunchedEffect
+        delay(500)
+        movieInfo = try {
+            provider.movieInfo(movie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null // Fiche facultative : le film reste lisible.
         }
     }
 
@@ -175,7 +193,10 @@ fun BrowseScreen(
                     else -> items.filter { it.categoryId == selected }
                 }
             }
-            val toggleFavorite: (Content) -> Unit = { favorites = prefs.toggleFavorite(favoriteKey(it)) }
+            val toggleFavorite: (Content) -> Unit = {
+                val key = favoriteKey(it)
+                if (key in favorites || Licensing.askFavorite(favorites.size)) favorites = prefs.toggleFavorite(key)
+            }
             val open: (Int) -> Unit = { index ->
                 val item = visible[index]
                 when {
@@ -204,11 +225,17 @@ fun BrowseScreen(
                         }
                     },
                     onSelect = {
-                        selected = it
-                        query = ""
+                        if (it != RECENT || Licensing.ask(Feature.RECENTS)) {
+                            selected = it
+                            query = ""
+                        }
                     },
                     pinned = pinned,
-                    onTogglePin = { if (it != ALL && it != FAV && it != RECENT) pinned = prefs.togglePinned(type, it) },
+                    onTogglePin = {
+                        if (it != ALL && it != FAV && it != RECENT && (it in pinned || Licensing.ask(Feature.PINS))) {
+                            pinned = prefs.togglePinned(type, it)
+                        }
+                    },
                     sortAlpha = sortAlpha,
                     onToggleSort = {
                         sortAlpha = !sortAlpha
@@ -246,8 +273,16 @@ fun BrowseScreen(
                             )
                         }
                     } else {
-                        PosterGrid(visible, favorites, selected + query, open, toggleFavorite) { item ->
-                            item.url?.let { progress[it] }
+                        Box(Modifier.weight(1f)) {
+                            PosterGrid(visible, favorites, selected + query, open, toggleFavorite, { focusedMovie = it }) { item ->
+                                item.url?.let { progress[it] }
+                            }
+                        }
+                        val movie = focusedMovie
+                        val info = movieInfo
+                        // Hauteur fixe : la grille ne bouge pas quand la fiche arrive.
+                        if (type == ContentType.MOVIE && provider is com.lexia.player.data.XtreamProvider) {
+                            MoviePanel(movie, info)
                         }
                     }
                 }
@@ -374,6 +409,7 @@ private fun PosterGrid(
     resetKey: String,
     onOpen: (Int) -> Unit,
     onFavorite: (Content) -> Unit,
+    onFocused: (Content) -> Unit,
     progressOf: (Content) -> Float?,
 ) {
     val state = remember(resetKey) { LazyGridState() }
@@ -386,7 +422,7 @@ private fun PosterGrid(
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(posters) { index, item ->
-            FocusCard(onClick = { onOpen(index) }, onMenu = { onFavorite(item) }) {
+            FocusCard(onClick = { onOpen(index) }, onMenu = { onFavorite(item) }, onFocus = { onFocused(item) }) {
                 Column {
                     Box {
                         AsyncImage(
@@ -407,6 +443,32 @@ private fun PosterGrid(
                 }
             }
         }
+    }
+}
+
+/** Fiche du film sélectionné : titre, année, durée, genre, note, résumé, acteurs. */
+@Composable
+private fun MoviePanel(movie: Content?, info: MovieInfo?) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp, top = 8.dp).height(104.dp)
+            .background(Panel, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        if (movie == null) return@Column
+        val facts = listOfNotNull(info?.year, info?.duration, info?.genre, info?.rating).joinToString("  ·  ")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                movie.name, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(14.dp))
+            Text(facts, color = Accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            info?.plot.orEmpty(), color = TextDim, fontSize = 13.sp, lineHeight = 17.sp,
+            maxLines = if (info?.cast == null) 3 else 2, overflow = TextOverflow.Ellipsis,
+        )
+        info?.cast?.let { Text(it, color = TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

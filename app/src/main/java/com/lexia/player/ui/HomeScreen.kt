@@ -138,14 +138,12 @@ fun HomeScreen(
                 val days = Licensing.daysLeft()
                 // Le texte se replie sur deux lignes si besoin : les quatre boutons restent visibles.
                 Text(
-                    S.trialDaysLeft(days),
+                    if (days > 0) S.trialDaysLeft(days) else S.freeVersion,
                     color = TextMain, fontSize = 17.sp,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(Modifier.width(20.dp))
-                TvButton(S.yearlyButton(Licensing.priceYearly), { Licensing.buyYearly() })
-                Spacer(Modifier.width(12.dp))
-                TvButton(S.lifetimeButton(Licensing.priceLifetime), { Licensing.buyLifetime() })
+                TvButton(S.goPremium, { Licensing.showOffer() })
                 Spacer(Modifier.width(12.dp))
                 TvButton(S.giftHaveCode, { showGift = true })
             }

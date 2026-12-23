@@ -14,7 +14,12 @@ data class Content(
     val url: String?,
     /** Épisode de podcast : lecteur adapté (±30 s, vitesse, pochette, marqué écouté). */
     val podcast: Boolean = false,
+    /** Identifiant de la chaîne dans le guide (playlist M3U). */
+    val tvgId: String? = null,
 )
+
+/** Fiche d'un film. */
+data class MovieInfo(val plot: String?, val genre: String?, val year: String?, val duration: String?, val rating: String?, val cast: String?)
 
 data class Episode(
     val id: String,
@@ -53,6 +58,12 @@ interface IptvProvider {
     suspend fun categories(type: ContentType): List<Category>
     suspend fun items(type: ContentType): List<Content>
     suspend fun seriesDetails(series: Content): SeriesDetails
+
+    /** true si la source fournit un guide des programmes. */
+    val hasGuide: Boolean get() = false
+
+    /** Résumé, genre, année… d'un film (null : non fourni). */
+    suspend fun movieInfo(movie: Content): MovieInfo? = null
 
     /** Programme en cours et suivants d'une chaîne (vide si le fournisseur n'a pas de guide). */
     suspend fun shortEpg(channel: Content): List<EpgEntry> = emptyList()

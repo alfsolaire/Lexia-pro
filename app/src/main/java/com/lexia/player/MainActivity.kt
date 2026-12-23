@@ -9,10 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.Podcast
@@ -82,8 +84,11 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
         stack.add(screen)
     }
 
-    if (Licensing.locked) {
-        PaywallScreen()
+    LaunchedEffect(Licensing.premium) { Licensing.announceTrialEnd() }
+    // L'écran de l'offre se ferme toujours : l'appli reste utilisable gratuitement.
+    Licensing.offer?.takeIf { !Licensing.unlocked }?.let {
+        BackHandler { Licensing.closeOffer() }
+        PaywallScreen(it)
         return
     }
 
@@ -94,7 +99,9 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                 Screen.Accounts -> AccountsScreen(
                     prefs,
                     onSwitched = { reset(Screen.Home) },
-                    onAdd = { stack.add(Screen.Login(blank = true)) },
+                    onAdd = {
+                        if (prefs.accounts().isEmpty() || Licensing.ask(Feature.ACCOUNTS)) stack.add(Screen.Login(blank = true))
+                    },
                     onCurrentRemoved = {
                         reset(if (prefs.accounts().isEmpty()) Screen.Login(blank = true) else Screen.Accounts)
                     },
@@ -104,7 +111,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onOpen = { stack.add(Screen.Browse(it)) },
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
-                    onPodcasts = { stack.add(Screen.Podcasts) },
+                    onPodcasts = { if (Licensing.ask(Feature.PODCASTS)) stack.add(Screen.Podcasts) },
                 )
                 is Screen.Browse -> BrowseScreen(
                     current.type, prefs, onPlay,

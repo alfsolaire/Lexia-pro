@@ -23,7 +23,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Essai gratuit puis abonnement annuel ou achat à vie (versions boutique), ou code cadeau. */
+/** Version gratuite sans limite de temps, Premium offert au départ, puis abonnement annuel ou achat à vie (versions boutique), ou code cadeau. */
 object Licensing {
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     /** Liste publique des codes renouvelables arrêtés (release « codes » du dépôt). */
@@ -59,6 +59,14 @@ object Licensing {
         private set
     private var trialFetchedAt = 0L
 
+    /** Options payantes, réglées dans la console (voir [PremiumPlan]). */
+    var plan by mutableStateOf(PremiumPlan.DEFAULT)
+        private set
+
+    /** Écran de l'offre demandé (null : aucun). Toujours fermable. */
+    var offer by mutableStateOf<Offer?>(null)
+        private set
+
     private var trialStart = 0L
     private var initialized = false
     private lateinit var sp: SharedPreferences
@@ -82,6 +90,7 @@ object Licensing {
         trialStart = if (stored > 0) minOf(stored, installed) else installed
         sp.edit().putLong("trial_start", trialStart).apply()
         trialDays = TrialDays.effective(sp.getInt("trial_days", 0))
+        sp.getString("premium_plan", null)?.let { PremiumPlan.parse(200, it) }?.let { plan = it }
         gift = loadGift()
         shortGift = sp.getString("short_token", null)?.let { ShortCodes.verifyToken(it, deviceId()) }
         if (requiresPurchase) {
@@ -116,7 +125,7 @@ object Licensing {
 
     fun daysLeft(): Int = TrialDays.left(trialStart, System.currentTimeMillis(), trialDays)
 
-    /** Au démarrage et à l'écran de fin d'essai : durée réglée dans la console. En silence, sans rien envoyer. */
+    /** Au démarrage et à l'écran de l'offre : durée offerte et options payantes. En silence, sans rien envoyer. */
     fun refreshTrialDays() {
         if (!requiresPurchase || lifetime || yearly) return
         val now = System.currentTimeMillis()
@@ -127,17 +136,56 @@ object Licensing {
                 runCatching {
                     val client = Http.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
                     val request = Request.Builder().url(TrialDays.URL).header("User-Agent", Http.USER_AGENT).build()
-                    client.newCall(request).execute().use { TrialDays.parse(it.code, it.body?.string().orEmpty()) }
+                    client.newCall(request).execute().use { r ->
+                        val body = r.body?.string().orEmpty()
+                        TrialDays.parse(r.code, body) to PremiumPlan.parse(r.code, body)
+                    }
                 }.getOrNull()
             } ?: return@launch
-            val days = TrialDays.merge(sp.getInt("trial_days", 0), received)
-            sp.edit().putInt("trial_days", days).apply()
-            trialDays = days
+            received.first?.let {
+                val days = TrialDays.merge(sp.getInt("trial_days", 0), it)
+                sp.edit().putInt("trial_days", days).apply()
+                trialDays = days
+            }
+            received.second?.let {
+                sp.edit().putString("premium_plan", it.toJson()).apply()
+                plan = it
+            }
         }
     }
 
-    /** true quand l'essai est terminé et qu'aucune offre n'est active. */
-    val locked: Boolean get() = requiresPurchase && !unlocked && daysLeft() == 0
+    /** true : toutes les options (achat, code cadeau, ou jours offerts en cours). */
+    val premium: Boolean get() = !requiresPurchase || unlocked || daysLeft() > 0
+
+    /** L'option est-elle utilisable ? */
+    fun has(feature: Feature): Boolean = plan.allows(feature, premium)
+
+    /** true si l'option est utilisable ; sinon ouvre l'écran de l'offre. */
+    fun ask(feature: Feature): Boolean = has(feature).also { if (!it) offer = Offer.Locked(feature) }
+
+    /** Un favori de plus ? Sinon ouvre l'écran de l'offre. */
+    fun askFavorite(count: Int): Boolean =
+        plan.canAddFavorite(count, premium).also { if (!it) offer = Offer.Locked(Feature.FAVORITES) }
+
+    fun showOffer() {
+        message = null
+        offer = Offer.Choose
+    }
+
+    fun closeOffer() {
+        if (offer == Offer.TrialEnded) sp.edit().putBoolean("trial_end_seen", true).apply()
+        message = null
+        offer = null
+    }
+
+    /** Annonce, une seule fois, la fin des jours offerts ; la retire si la console vient de les rallonger. */
+    fun announceTrialEnd() {
+        if (premium) {
+            if (offer == Offer.TrialEnded) offer = null
+        } else if (offer == null && !sp.getBoolean("trial_end_seen", false)) {
+            offer = Offer.TrialEnded
+        }
+    }
 
     fun buyYearly() = buy(BillingBackend.SKU_YEARLY)
 

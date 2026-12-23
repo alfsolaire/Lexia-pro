@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.lexia.player.billing.Feature
+import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.SeriesDetails
@@ -48,7 +50,8 @@ import kotlinx.coroutines.CancellationException
 fun SeriesScreen(series: Content, prefs: Prefs, onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) {
     val provider = Session.provider ?: return
     val resumeTick = rememberResumeTick()
-    val progress = remember(resumeTick) { prefs.resumeProgress() }
+    val canResume = Licensing.has(Feature.RESUME)
+    val progress = remember(resumeTick, canResume) { if (canResume) prefs.resumeProgress() else emptyMap() }
     var details by remember { mutableStateOf<SeriesDetails?>(null) }
     var error by remember { mutableStateOf<ErrorInfo?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }

@@ -39,7 +39,7 @@ object Ar : Strings {
     override val connect = "تسجيل الدخول"
 
     override fun accountLabel(name: String) = "الحساب: $name"
-    override fun trialDaysLeft(days: Int) = "الفترة التجريبية المجانية: متبقٍّ $days يوم"
+    override fun trialDaysLeft(days: Int) = if (days > 1) "بريميوم هدية: الأيام المتبقية $days" else "بريميوم هدية: يتبقى يوم واحد"
     override fun yearlyButton(price: String) = "سنوي ($price/سنة)"
     override fun lifetimeButton(price: String) = "مدى الحياة ($price)"
     override val liveTv = "البث المباشر"
@@ -83,8 +83,25 @@ object Ar : Strings {
     override val delete = "حذف"
     override val addAccount = "+ إضافة حساب"
 
-    override fun trialEnded(days: Int) = "انتهت فترتك التجريبية المجانية ومدتها $days أيام."
-    override val chooseOffer = "اختر خطتك للمتابعة. سيتم الاحتفاظ بحساباتك ومفضلتك وإعداداتك."
+    override fun trialEnded(days: Int) = "انتهت أيام بريميوم المجانية ($days). يبقى التطبيق مجانيًا."
+    override val chooseOffer = "كل ما عدا ذلك مجاني دون حد زمني. سيتم الاحتفاظ بحساباتك ومفضلتك وإعداداتك."
+    override val premiumTitle = "⭐ Alf TV Pro Premium"
+    override val goPremium = "⭐ الترقية إلى بريميوم"
+    override val freeVersion = "النسخة المجانية"
+    override val continueFree = "المتابعة مجانًا"
+    override fun premiumOnly(feature: String) = "⭐ $feature: مع بريميوم"
+    override fun favoritesLimit(max: Int) = "⭐ وصلت إلى $max من المفضلة. مع بريميوم تصبح بلا حدود."
+    override fun featureName(id: String) = when (id) {
+        "multi_ecran" -> "قناتان أو 4 قنوات على الشاشة"
+        "pause_direct" -> "إيقاف البث المباشر مؤقتًا"
+        "comptes" -> "عدة حسابات"
+        "favoris" -> "مفضلة بلا حدود"
+        "epingles" -> "الفئات المثبتة"
+        "podcasts" -> "البودكاست"
+        "reprise" -> "متابعة الأفلام والمسلسلات"
+        "recents" -> "آخر القنوات وما شوهد مؤخرًا"
+        else -> id
+    }
     override val yearly = "سنوي"
     override fun perYear(price: String) = "$price / سنة"
     override val yearlyDetail = "يتجدد كل سنة،\nويمكن إلغاؤه في أي وقت"

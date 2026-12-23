@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.lexia.player.billing.Feature
+import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.ContentType
 import com.lexia.player.data.Podcast
@@ -57,7 +59,8 @@ fun PodcastDetailScreen(podcast: Podcast, prefs: Prefs, onPlay: (List<Content>, 
     var reloadKey by remember { mutableIntStateOf(0) }
     var subscribed by remember { mutableStateOf(prefs.isSubscribed(podcast.feedUrl)) }
     val resumeTick = rememberResumeTick()
-    val progress = remember(resumeTick) { prefs.resumeProgress() }
+    val canResume = Licensing.has(Feature.RESUME)
+    val progress = remember(resumeTick, canResume) { if (canResume) prefs.resumeProgress() else emptyMap() }
     val listened = remember(resumeTick) { prefs.listenedEpisodes() }
     val firstFocus = remember { FocusRequester() }
 

@@ -28,6 +28,15 @@ object Http {
         }
     }
 
+    /** Lit la réponse au fil de l'eau (guide des programmes). */
+    suspend fun <T> stream(url: String, block: (java.io.InputStream) -> T): T = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IptvError.fromHttp(response.code)
+            block(response.body?.byteStream() ?: throw IOException("empty body"))
+        }
+    }
+
     suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         client.newCall(request).execute().use { response ->

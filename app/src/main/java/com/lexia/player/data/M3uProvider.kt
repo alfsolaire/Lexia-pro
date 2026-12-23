@@ -1,18 +1,80 @@
 package com.lexia.player.data
 
 import com.lexia.player.i18n.S
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 /** Lit une playlist M3U / M3U8 étendue (#EXTINF avec tvg-logo, group-title…). */
+@OptIn(ExperimentalCoroutinesApi::class)
 class M3uProvider(private val url: String) : IptvProvider {
 
     private val mutex = Mutex()
     private var entries: List<Content>? = null
 
     private suspend fun all(): List<Content> = mutex.withLock {
-        entries ?: Http.readLines(url) { parseChecked(it) }.also { entries = it }
+        entries ?: Http.readLines(url) { lines ->
+            parseChecked(lines.onEach { if (it.contains("#EXTM3U", ignoreCase = true)) guideUrls = Xmltv.guideUrls(it) })
+        }.also { entries = it }
+    }
+
+    // ---------- Guide des programmes (XMLTV) ----------
+
+    @Volatile private var guideUrls: List<String> = emptyList()
+    private val guideScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val guideMutex = Mutex()
+    private var guide: Deferred<Map<String, List<EpgEntry>>>? = null
+    private var guideAt = 0L
+
+    override val hasGuide: Boolean get() = guideUrls.isNotEmpty()
+
+    override suspend fun shortEpg(channel: Content): List<EpgEntry> {
+        if (channel.type != ContentType.LIVE || !hasGuide) return emptyList()
+        val channels = all().filter { it.type == ContentType.LIVE }
+        val now = System.currentTimeMillis()
+        // Le téléchargement continue si l'on change de chaîne : il sert à toutes.
+        val job = guideMutex.withLock {
+            val age = now - guideAt
+            val old = guide
+            val failed = old?.isCompleted == true && old.getCompletionExceptionOrNull() != null
+            if (old == null || age > GUIDE_REFRESH_MS || (failed && age > GUIDE_RETRY_MS)) {
+                guideAt = now
+                guideScope.async { loadGuide(channels, now) }.also { guide = it }
+            } else {
+                old
+            }
+        }
+        val all = job.await()
+        val entries = channel.tvgId?.let { all[Xmltv.normalize(it)] } ?: all[Xmltv.normalize(channel.name)]
+        return entries.orEmpty().filter { it.end > System.currentTimeMillis() }
+    }
+
+    private suspend fun loadGuide(channels: List<Content>, now: Long): Map<String, List<EpgEntry>> {
+        val wanted = HashSet<String>()
+        channels.forEach { c ->
+            c.tvgId?.let { wanted.add(Xmltv.normalize(it)) }
+            wanted.add(Xmltv.normalize(c.name))
+        }
+        val merged = HashMap<String, List<EpgEntry>>()
+        var error: Exception? = null
+        for (address in guideUrls.take(MAX_GUIDES)) {
+            try {
+                Http.stream(address) { Xmltv.parse(it, wanted, now) }.forEach { (k, v) -> if (k !in merged) merged[k] = v }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e
+            }
+        }
+        if (merged.isEmpty()) error?.let { throw it }
+        return merged
     }
 
     override suspend fun accountInfo(): AccountInfo {
@@ -29,6 +91,9 @@ class M3uProvider(private val url: String) : IptvProvider {
     override suspend fun seriesDetails(series: Content) = SeriesDetails(null, null, emptyMap())
 
     companion object {
+        private const val GUIDE_REFRESH_MS = 3 * 60 * 60 * 1000L
+        private const val GUIDE_RETRY_MS = 2 * 60 * 1000L
+        private const val MAX_GUIDES = 3
         private val ATTR = Regex("""([\w-]+)="([^"]*)"""")
 
         fun parse(text: String): List<Content> = parse(text.lineSequence())
@@ -51,6 +116,7 @@ class M3uProvider(private val url: String) : IptvProvider {
             var name: String? = null
             var logo: String? = null
             var group: String? = null
+            var tvgId: String? = null
             for (raw in lines) {
                 val line = raw.trim()
                 when {
@@ -61,6 +127,7 @@ class M3uProvider(private val url: String) : IptvProvider {
                         name = (if (comma >= 0) line.substring(comma + 1).trim() else "")
                             .ifEmpty { attrs["tvg-name"] ?: S.noName }
                         logo = attrs["tvg-logo"]?.takeIf { it.isNotBlank() }
+                        tvgId = attrs["tvg-id"]?.takeIf { it.isNotBlank() }
                         group = attrs["group-title"]?.takeIf { it.isNotBlank() }
                     }
                     line.startsWith("#EXTGRP:", ignoreCase = true) ->
@@ -72,8 +139,8 @@ class M3uProvider(private val url: String) : IptvProvider {
                             line.contains("/series/") -> ContentType.SERIES
                             else -> ContentType.LIVE
                         }
-                        out += Content(line, name ?: line.substringAfterLast('/'), logo, group ?: S.noCategory, type, line)
-                        name = null; logo = null; group = null
+                        out += Content(line, name ?: line.substringAfterLast('/'), logo, group ?: S.noCategory, type, line, tvgId = tvgId)
+                        name = null; logo = null; group = null; tvgId = null
                     }
                 }
             }
