@@ -2,6 +2,10 @@ package com.lexia.player.ui
 
 import com.lexia.player.i18n.S
 import com.lexia.player.BuildConfig
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import com.lexia.player.R
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import com.lexia.player.data.Updater
@@ -61,6 +65,7 @@ fun HomeScreen(
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     val firstFocus = remember { FocusRequester() }
     var showGift by remember { mutableStateOf(false) }
+    LaunchedEffect(showGift) { Charlie.blocked = showGift }
     if (showGift) {
         GiftCodeScreen(onClose = { showGift = false })
         return
@@ -119,7 +124,11 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text(APP_TITLE, color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(APP_TITLE, color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(12.dp))
+                    Image(painterResource(R.drawable.patte), contentDescription = null, modifier = Modifier.size(30.dp))
+                }
                 accountName?.let { Text(S.accountLabel(it), color = Accent, fontSize = 16.sp) }
             }
             Spacer(Modifier.weight(1f))
@@ -131,8 +140,11 @@ fun HomeScreen(
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(giftStatus, color = TextMain, fontSize = 18.sp)
-                Spacer(Modifier.width(20.dp))
-                TvButton(S.giftHaveCode, { showGift = true })
+                // Code à vie : plus rien à saisir. Le bouton revient si le code est arrêté.
+                if (giftStatus != S.giftStatusLifetime) {
+                    Spacer(Modifier.width(20.dp))
+                    TvButton(S.giftHaveCode, { showGift = true })
+                }
             }
             Spacer(Modifier.height(24.dp))
         } else if (Licensing.requiresPurchase && !Licensing.unlocked) {
@@ -215,6 +227,7 @@ fun HomeScreen(
             TvButton(S.refreshLists, { rebuild() })
             TvButton(S.accounts, onAccounts)
             TvButton(if (Parental.unlocked) "🔓 18+" else "🔒 18+", onParental)
+            TvButton(if (Charlie.enabled) "🐾 ${Charlie.paws}" else "🐾 ${S.charlieOff}", { Charlie.toggle() })
             Spacer(Modifier.weight(1f))
             Text(
                 S.versionLabel(BuildConfig.VERSION_NAME),

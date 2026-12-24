@@ -2,6 +2,7 @@ package com.lexia.player
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -32,6 +33,8 @@ import com.lexia.player.ui.GuideScreen
 import com.lexia.player.ui.HomeScreen
 import com.lexia.player.ui.LexiaTheme
 import com.lexia.player.ui.LoginScreen
+import com.lexia.player.ui.Charlie
+import com.lexia.player.ui.CharlieLayer
 import com.lexia.player.ui.ParentalScreen
 import com.lexia.player.ui.PodcastDetailScreen
 import com.lexia.player.ui.PodcastsScreen
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
         val prefs = Prefs(this)
         Licensing.init(this)
         Parental.init(this)
+        Charlie.init(this)
         setContent {
             LexiaTheme {
                 App(prefs) { items, index ->
@@ -69,6 +73,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = Charlie.onKey(event) || super.dispatchKeyEvent(event)
 }
 
 @Composable
@@ -138,5 +144,10 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                 is Screen.PodcastDetail -> PodcastDetailScreen(current.podcast, prefs, onPlay)
             }
         }
+        // Charlie : dans les menus seulement, jamais là où une vidéo (même l'aperçu d'une chaîne) peut jouer.
+        CharlieLayer(
+            allowed = current == Screen.Home || current == Screen.Guide || current == Screen.Accounts || current is Screen.Series ||
+                (current is Screen.Browse && current.type != ContentType.LIVE),
+        )
     }
 }

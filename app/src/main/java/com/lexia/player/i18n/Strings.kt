@@ -112,6 +112,12 @@ interface Strings {
     val parentalChange: String
     val parentalCategories: String
     fun parentalWait(time: String): String
+    val charlieHint: String
+    val charlieBall: String
+    val charlieLost: String
+    val charlieBallGone: String
+    val charlieOff: String
+    fun charlieWon(n: Int): String
     val premiumTitle: String
     val tvGuide: String
     val otherCountries: String
