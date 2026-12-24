@@ -2,8 +2,14 @@ package com.lexia.player.player
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -58,9 +64,33 @@ object PreviewPlayer {
     private var player: ExoPlayer? = null
     private var currentUrl: String? = null
 
+    /** Pourquoi l'aperçu ne s'affiche pas (null : tout va bien). */
+    var problem by mutableStateOf<ChannelProblem?>(null)
+        private set
+
+    private val listener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            problem = ChannelProblem.of(error).first
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            if (ChannelProblem.noReadableVideo(tracks)) problem = ChannelProblem.FORMAT
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_READY && problem == ChannelProblem.SLOW) problem = null
+        }
+    }
+
+    /** Appelé après [ChannelProblem.SLOW_MS] : l'aperçu charge toujours. */
+    fun checkSlow() {
+        if (problem == null && player?.playbackState == Player.STATE_BUFFERING) problem = ChannelProblem.SLOW
+    }
+
     fun get(context: Context): ExoPlayer =
         player ?: buildExoPlayer(context.applicationContext).also {
             it.volume = 1f
+            it.addListener(listener)
             player = it
         }
 
@@ -71,12 +101,14 @@ object PreviewPlayer {
             return
         }
         currentUrl = url
+        problem = null
         p.setMediaItem(mediaItemFor(url))
         p.prepare()
         p.playWhenReady = true
     }
 
     fun stop() {
+        problem = null
         currentUrl = null
         player?.stop()
         player?.clearMediaItems()

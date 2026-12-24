@@ -60,6 +60,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.lexia.player.player.ChannelProblem
 import com.lexia.player.player.PreviewPlayer
 import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
@@ -68,6 +69,7 @@ import com.lexia.player.data.Content
 import com.lexia.player.data.ContentType
 import com.lexia.player.data.EpgEntry
 import com.lexia.player.data.MovieInfo
+import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
@@ -141,7 +143,7 @@ fun BrowseScreen(
         }
     }
 
-    LaunchedEffect(provider, type, reloadKey) {
+    LaunchedEffect(provider, type, reloadKey, Parental.unlocked) {
         error = null
         categories = null
         try {
@@ -281,7 +283,7 @@ fun BrowseScreen(
                         val movie = focusedMovie
                         val info = movieInfo
                         // Hauteur fixe : la grille ne bouge pas quand la fiche arrive.
-                        if (type == ContentType.MOVIE && provider is com.lexia.player.data.XtreamProvider) {
+                        if (type == ContentType.MOVIE && provider.hasMovieInfo) {
                             MoviePanel(movie, info)
                         }
                     }
@@ -549,6 +551,8 @@ private fun LivePreview(channel: Content?, modifier: Modifier) {
         if (!active) return@LaunchedEffect
         delay(900) // laisse défiler la liste sans ouvrir un flux par chaîne
         PreviewPlayer.play(context, url)
+        delay(ChannelProblem.SLOW_MS)
+        PreviewPlayer.checkSlow()
     }
 
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
@@ -567,6 +571,13 @@ private fun LivePreview(channel: Content?, modifier: Modifier) {
         )
         if (channel == null) {
             Text(S.preview, color = TextDim, fontSize = 14.sp)
+        }
+        PreviewPlayer.problem?.let {
+            val info = it.info("")
+            Text(
+                "⚠  ${info.problem}\n${info.action}", color = Color.White, fontSize = 13.sp, lineHeight = 17.sp,
+                modifier = Modifier.background(Color.Black.copy(alpha = 0.75f)).padding(12.dp),
+            )
         }
     }
 }

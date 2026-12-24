@@ -37,6 +37,7 @@ import com.lexia.player.billing.Licensing
 import com.lexia.player.data.AccountInfo
 import com.lexia.player.data.ContentType
 import com.lexia.player.data.LoginConfig
+import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import java.text.DateFormat
@@ -51,6 +52,7 @@ fun HomeScreen(
     onEditSource: () -> Unit,
     onGuide: () -> Unit,
     onPodcasts: () -> Unit,
+    onParental: () -> Unit,
 ) {
     val config = remember { prefs.load() }
     val accountName = remember { prefs.currentAccount?.name }
@@ -212,6 +214,7 @@ fun HomeScreen(
             }
             TvButton(S.refreshLists, { rebuild() })
             TvButton(S.accounts, onAccounts)
+            TvButton(if (Parental.unlocked) "🔓 18+" else "🔒 18+", onParental)
             Spacer(Modifier.weight(1f))
             Text(
                 S.versionLabel(BuildConfig.VERSION_NAME),

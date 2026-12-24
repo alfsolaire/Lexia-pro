@@ -19,6 +19,7 @@ import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.Podcast
 import com.lexia.player.data.ContentType
+import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import com.lexia.player.player.PlayQueue
@@ -31,6 +32,7 @@ import com.lexia.player.ui.GuideScreen
 import com.lexia.player.ui.HomeScreen
 import com.lexia.player.ui.LexiaTheme
 import com.lexia.player.ui.LoginScreen
+import com.lexia.player.ui.ParentalScreen
 import com.lexia.player.ui.PodcastDetailScreen
 import com.lexia.player.ui.PodcastsScreen
 import com.lexia.player.ui.PaywallScreen
@@ -45,6 +47,7 @@ private sealed interface Screen {
     data class Browse(val type: ContentType) : Screen { override val key get() = "browse-$type" }
     data class Series(val series: Content) : Screen { override val key get() = "series-${series.id}" }
     data object Guide : Screen { override val key = "guide" }
+    data object ParentalCode : Screen { override val key = "parental" }
     data object Podcasts : Screen { override val key = "podcasts" }
     data class PodcastDetail(val podcast: Podcast) : Screen { override val key get() = "podcast-${podcast.feedUrl}" }
 }
@@ -54,11 +57,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = Prefs(this)
         Licensing.init(this)
+        Parental.init(this)
         setContent {
             LexiaTheme {
                 App(prefs) { items, index ->
                     PreviewPlayer.stop()
                     PlayQueue.set(items, index)
+                    PlayQueue.sensitive = Parental.unlocked
                     startActivity(Intent(this, PlayerActivity::class.java))
                 }
             }
@@ -86,6 +91,10 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
         stack.add(screen)
     }
 
+    // Contenus de nouveau masqués : aucun écran déjà ouvert ne doit les montrer.
+    LaunchedEffect(Parental.unlocked) {
+        if (!Parental.unlocked && stack.any { it is Screen.Browse || it is Screen.Series || it is Screen.Guide }) reset(Screen.Home)
+    }
     LaunchedEffect(Licensing.premium) { Licensing.announceTrialEnd() }
     // L'écran de l'offre se ferme toujours : l'appli reste utilisable gratuitement.
     Licensing.offer?.takeIf { !Licensing.unlocked }?.let {
@@ -114,6 +123,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
                     onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide) },
+                    onParental = { stack.add(Screen.ParentalCode) },
                     onPodcasts = { if (Licensing.ask(Feature.PODCASTS)) stack.add(Screen.Podcasts) },
                 )
                 is Screen.Browse -> BrowseScreen(
@@ -123,6 +133,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                 )
                 is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
                 Screen.Guide -> GuideScreen(onPlay) { stack.add(Screen.Login(blank = false)) }
+                Screen.ParentalCode -> ParentalScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }
                 is Screen.PodcastDetail -> PodcastDetailScreen(current.podcast, prefs, onPlay)
             }

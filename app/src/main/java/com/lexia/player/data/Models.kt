@@ -18,6 +18,8 @@ data class Content(
     val tvgId: String? = null,
     /** Pays annoncé par la playlist (tvg-country). */
     val country: String? = null,
+    /** Signalé « pour adultes » par le fournisseur. */
+    val adult: Boolean = false,
 )
 
 /** Fiche d'un film. */
@@ -66,6 +68,9 @@ interface IptvProvider {
 
     /** Programme de toutes les chaînes, à lire avec [GuideStore.entries]. */
     suspend fun fullGuide(): Map<String, List<EpgEntry>> = emptyMap()
+
+    /** true si la source fournit une fiche pour les films. */
+    val hasMovieInfo: Boolean get() = false
 
     /** Résumé, genre, année… d'un film (null : non fourni). */
     suspend fun movieInfo(movie: Content): MovieInfo? = null

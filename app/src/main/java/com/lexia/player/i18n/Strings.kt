@@ -98,6 +98,20 @@ interface Strings {
     // Offres
     fun trialEnded(days: Int): String
     val chooseOffer: String
+    val parentalTitle: String
+    val parentalIntro: String
+    val parentalEnter: String
+    val parentalNew: String
+    val parentalRepeat: String
+    val parentalMismatch: String
+    val parentalWrong: String
+    val parentalForgot: String
+    val parentalShown: String
+    val parentalContinue: String
+    val parentalHideNow: String
+    val parentalChange: String
+    val parentalCategories: String
+    fun parentalWait(time: String): String
     val premiumTitle: String
     val tvGuide: String
     val otherCountries: String
@@ -185,6 +199,18 @@ interface Strings {
     val actionCertificate: String
     val problemServerError: String
     val actionServerError: String
+    val problemGone: String
+    val actionGone: String
+    val problemBlocked: String
+    val actionBlocked: String
+    val problemNotVideo: String
+    val actionNotVideo: String
+    val problemFormat: String
+    val actionFormat: String
+    val problemProtected: String
+    val actionProtected: String
+    val problemSlow: String
+    val actionSlow: String
     val problemChannel: String
     val actionChannel: String
     val epgUnavailable: String

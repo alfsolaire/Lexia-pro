@@ -20,8 +20,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
@@ -31,10 +31,10 @@ import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
 import com.lexia.player.data.ContentType
+import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
-import com.lexia.player.ui.ErrorInfo
 import com.lexia.player.ui.timeRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -52,6 +52,19 @@ class PlayerActivity : ComponentActivity() {
     private var epgJob: Job? = null
     private var pausedAt = 0L
     private var errorShown = false
+
+    /** Un message d'explication est à l'écran. */
+    private var problemShown = false
+    private var retrying = false
+
+    /** La chaîne en cours a déjà donné une image. */
+    private var wasReady = false
+    private var slowPending = false
+    private val slowCheck = Runnable {
+        slowPending = false
+        val p = player
+        if (p != null && p.playWhenReady && p.playbackState != Player.STATE_READY) showProblem(ChannelProblem.SLOW, "TIMEOUT")
+    }
     private var lastLiveRetry = 0L
     private var recorder: LiveRecorder? = null
     private var inTimeshift = false
@@ -111,6 +124,10 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (PlayQueue.sensitive && !Parental.unlocked) {
+            finish()
+            return
+        }
         if (::playerView.isInitialized) initPlayer()
     }
 
@@ -127,15 +144,21 @@ class PlayerActivity : ComponentActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 // En direct (ou en différé), une coupure renvoie au direct, une fois toutes les 20 s au plus.
                 val now = System.currentTimeMillis()
-                if (isLive && now - lastLiveRetry > 20_000) {
+                val (problem, code) = ChannelProblem.of(error)
+                if (isLive && (wasReady || problem.mayRecover) && now - lastLiveRetry > 20_000) {
                     lastLiveRetry = now
                     showOverlay(S.reconnecting, 3000)
+                    retrying = true
                     play(PlayQueue.index)
+                    retrying = false
                     return
                 }
                 // Message clair + OK pour réessayer (Retour pour revenir à la liste).
-                errorShown = true
-                showOverlay(playerErrorText(error) + "\n" + S.playerRetryHint, 600_000)
+                showProblem(problem, code)
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                if (ChannelProblem.noReadableVideo(tracks)) showProblem(ChannelProblem.FORMAT, "VIDEO_FORMAT")
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -143,6 +166,14 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) {
+                    wasReady = true
+                    cancelSlowCheck()
+                    if (problemShown && !ChannelProblem.noReadableVideo(exo.currentTracks)) clearProblem()
+                } else if (state == Player.STATE_BUFFERING && !problemShown && !slowPending) {
+                    slowPending = true
+                    handler.postDelayed(slowCheck, ChannelProblem.SLOW_MS)
+                }
                 if (state == Player.STATE_ENDED && inTimeshift) {
                     play(PlayQueue.index)
                     showOverlay(S.timeshiftEnded, 3500)
@@ -172,6 +203,7 @@ class PlayerActivity : ComponentActivity() {
         epgJob?.cancel()
         handler.removeCallbacks(periodicSave)
         handler.removeCallbacks(hideOverlay)
+        cancelSlowCheck()
         player?.release()
         player = null
         if (::playerView.isInitialized) playerView.player = null
@@ -187,7 +219,12 @@ class PlayerActivity : ComponentActivity() {
         stopTimeshift()
         saveProgress()
         current = item
-        errorShown = false
+        clearProblem()
+        // Une reconnexion automatique ne remet pas le délai à zéro.
+        if (!retrying) {
+            cancelSlowCheck()
+            wasReady = false
+        }
         pausedAt = 0
         // Les épisodes sont mémorisés via leur série (au moment de l'ouvrir) ; les podcasts ont leurs abonnements.
         if (item.type != ContentType.SERIES && !item.podcast) prefs.addRecent(item.type, favoriteKey(item))
@@ -217,7 +254,7 @@ class PlayerActivity : ComponentActivity() {
                 val now = System.currentTimeMillis()
                 val nowShowing = epg.firstOrNull { it.start <= now && it.end > now }
                 val next = epg.firstOrNull { it.start >= (nowShowing?.end ?: now) }
-                if (nowShowing == null && next == null) return@launch
+                if (problemShown || (nowShowing == null && next == null)) return@launch
                 val text = buildString {
                     append(title)
                     nowShowing?.let { append("\n" + S.nowOverlay(it.title, timeRange(it))) }
@@ -398,32 +435,29 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Explication de l'échec de lecture à partir de la réponse du serveur. */
-    private fun playerErrorText(error: PlaybackException): String {
-        var cause: Throwable? = error
-        var info = ErrorInfo(S.problemChannel, S.actionChannel, error.errorCodeName)
-        while (cause != null) {
-            if (cause is HttpDataSource.InvalidResponseCodeException) {
-                val code = "HTTP ${cause.responseCode}"
-                info = when (cause.responseCode) {
-                    401, 403 -> ErrorInfo(S.problemDenied, S.actionDenied, code)
-                    404, 410 -> ErrorInfo(S.problemChannel, S.actionChannel, code)
-                    429, 458, 509 -> ErrorInfo(S.problemTooMany, S.actionTooMany, code)
-                    else -> ErrorInfo(S.problemServerError, S.actionServerError, code)
-                }
-                break
-            }
-            if (cause is javax.net.ssl.SSLException) {
-                info = ErrorInfo(S.problemCertificate, S.actionCertificate, cause.javaClass.simpleName)
-                break
-            }
-            if (cause is HttpDataSource.HttpDataSourceException) {
-                info = ErrorInfo(S.problemUnreachable, S.actionUnreachable, error.errorCodeName)
-                break
-            }
-            cause = cause.cause
-        }
-        return "${info.problem}\n${info.action}\n${S.technicalCode(info.code)}"
+    /** Explique pourquoi ça ne marche pas, et le laisse affiché (le programme TV ne l'efface pas). */
+    private fun showProblem(problem: ChannelProblem, code: String) {
+        cancelSlowCheck()
+        problemShown = true
+        errorShown = true
+        // Sans les boutons de lecture : message lisible, et ▲ / ▼ changent toujours de chaîne.
+        playerView.controllerAutoShow = false
+        playerView.hideController()
+        val info = problem.info(code)
+        val name = PlayQueue.items.getOrNull(PlayQueue.index)?.name.orEmpty()
+        showOverlay("$name\n\n⚠  ${info.problem}\n${info.action}\n${S.technicalCode(info.code)}\n\n${S.playerRetryHint}", 600_000)
+    }
+
+    private fun cancelSlowCheck() {
+        slowPending = false
+        handler.removeCallbacks(slowCheck)
+    }
+
+    private fun clearProblem() {
+        if (problemShown) overlay.visibility = View.GONE
+        problemShown = false
+        errorShown = false
+        playerView.controllerAutoShow = true
     }
 
     /** Pochette du podcast affichée en grand pendant la lecture audio (pas de piste vidéo). */

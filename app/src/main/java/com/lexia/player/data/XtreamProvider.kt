@@ -78,13 +78,13 @@ class XtreamProvider(
         ContentType.LIVE -> parseArray(Http.get(api("get_live_streams"))).objects().map {
             val id = it.optString("stream_id")
             Content(id, it.optString("name"), it.str("stream_icon"), it.optString("category_id"), type,
-                "$base/live/$user/$pass/$id.$liveFormat", tvgId = it.str("epg_channel_id"))
+                "$base/live/$user/$pass/$id.$liveFormat", tvgId = it.str("epg_channel_id"), adult = it.optString("is_adult") == "1")
         }
         ContentType.MOVIE -> parseArray(Http.get(api("get_vod_streams"))).objects().map {
             val id = it.optString("stream_id")
             val ext = it.str("container_extension") ?: "mp4"
             Content(id, it.optString("name"), it.str("stream_icon"), it.optString("category_id"), type,
-                "$base/movie/$user/$pass/$id.$ext")
+                "$base/movie/$user/$pass/$id.$ext", adult = it.optString("is_adult") == "1")
         }
         ContentType.SERIES -> parseArray(Http.get(api("get_series"))).objects().map {
             Content(it.optString("series_id"), it.optString("name"), it.str("cover"), it.optString("category_id"), type, null)
@@ -121,6 +121,8 @@ class XtreamProvider(
     }
 
     override val hasGuide: Boolean get() = true
+
+    override val hasMovieInfo: Boolean get() = true
 
     private val guide = GuideStore()
 

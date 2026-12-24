@@ -1,0 +1,165 @@
+package com.lexia.player.data
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.text.Normalizer
+
+/** Règles du contrôle parental, sans rien d'Android : testées sur la JVM (src/test). */
+object AdultRules {
+    private val notAdult = Regex("""adult swim|young adults?|jeunes? adultes?""")
+    private val adult = Regex(
+        """(?<![a-z])(adultes?|adults?|adultos?|adult[ie]|erwachsenen?|doros[lł]ych|xxx+|porno?|pornos?|pornographi\w*|""" +
+            """eroti[ckq]\w*|erotyk\w*|erotyczn\w*|hentai|playboy|brazzers|hustler|dorcel)(?![a-z])""" +
+            """|(?<!\d)18\s*(\+|ans)|\+\s*18(?!\d)|للكبار""",
+    )
+
+    /** Le nom d'une catégorie ou d'une chaîne annonce un contenu pour adultes. */
+    fun isAdult(name: String): Boolean {
+        val plain = Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+        return adult.containsMatchIn(notAdult.replace(plain, " "))
+    }
+
+    fun key(type: ContentType, categoryId: String) = "$type:$categoryId"
+
+    /** [locked] et [allowed] : choix faits à la main, catégorie par catégorie. */
+    fun categoryHidden(type: ContentType, category: Category, locked: Set<String>, allowed: Set<String>): Boolean {
+        val key = key(type, category.id)
+        return key in locked || (key !in allowed && isAdult(category.name))
+    }
+
+    /** Pour les films et séries, seul le fournisseur ou la catégorie compte : un titre ne prouve rien (« xXx »). */
+    fun itemHidden(item: Content, hiddenCategories: Set<String>, allowed: Set<String>): Boolean =
+        item.categoryId in hiddenCategories ||
+            (key(item.type, item.categoryId) !in allowed && (item.adult || (item.type == ContentType.LIVE && isAdult(item.name))))
+
+    /** Attente après [fails] codes faux : rien avant 5, puis 1, 2, 4, 8 et 15 minutes. */
+    fun waitMs(fails: Int): Long = if (fails < 5) 0 else minOf(15L, 1L shl minOf(fails - 5, 4)) * 60_000L
+}
+
+/**
+ * Code 18+ : les contenus pour adultes sont masqués partout tant que le code n'a pas été saisi,
+ * et de nouveau dès que l'application est quittée. Gratuit pour tous.
+ */
+object Parental {
+    const val PIN_LENGTH = 4
+    private lateinit var sp: SharedPreferences
+    private var started = 0
+
+    /** Code saisi : tout est affiché jusqu'à la sortie de l'application. */
+    var unlocked by mutableStateOf(false)
+        private set
+
+    fun init(context: Context) {
+        if (::sp.isInitialized) return
+        val app = context.applicationContext as Application
+        sp = app.getSharedPreferences("lexia_parental", Context.MODE_PRIVATE)
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { started++ }
+            override fun onActivityStopped(activity: Activity) {
+                if (started > 0) started--
+                if (started == 0) lock()
+            }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
+    }
+
+    val hasPin: Boolean get() = sp.contains("hash")
+
+    fun lock() { unlocked = false }
+
+    private fun hash(pin: String, salt: String): String =
+        MessageDigest.getInstance("SHA-256").digest("$salt:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** Premier code, ou nouveau code une fois l'ancien saisi. */
+    fun setPin(pin: String) {
+        if (hasPin && !unlocked) return
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        sp.edit().putString("salt", salt).putString("hash", hash(pin, salt)).remove("fails").remove("until").apply()
+        unlocked = true
+    }
+
+    /** Temps d'attente restant après trop de codes faux. */
+    fun remainingWait(now: Long = System.currentTimeMillis()): Long {
+        val until = sp.getLong("until", 0)
+        // Horloge reculée : jamais plus que l'attente prévue.
+        return (until - now).coerceIn(0, AdultRules.waitMs(sp.getInt("fails", 0)))
+    }
+
+    fun tryPin(pin: String): Boolean {
+        if (remainingWait() > 0) return false
+        if (hash(pin, sp.getString("salt", "").orEmpty()) == sp.getString("hash", null)) {
+            sp.edit().remove("fails").remove("until").apply()
+            unlocked = true
+            return true
+        }
+        val fails = sp.getInt("fails", 0) + 1
+        sp.edit().putInt("fails", fails).putLong("until", System.currentTimeMillis() + AdultRules.waitMs(fails)).apply()
+        return false
+    }
+
+    // ---------- Choix à la main, par compte ----------
+
+    fun locked(account: String): Set<String> = sp.getStringSet("locked:$account", emptySet())?.toSet().orEmpty()
+
+    fun allowed(account: String): Set<String> = sp.getStringSet("allowed:$account", emptySet())?.toSet().orEmpty()
+
+    fun toggle(account: String, type: ContentType, category: Category) {
+        if (!unlocked) return
+        val key = AdultRules.key(type, category.id)
+        val locked = locked(account)
+        val allowed = allowed(account)
+        val hidden = AdultRules.categoryHidden(type, category, locked, allowed)
+        sp.edit()
+            .putStringSet("locked:$account", if (hidden) locked - key else locked + key)
+            .putStringSet("allowed:$account", if (hidden) allowed + key else allowed - key)
+            .apply()
+    }
+}
+
+/** Enlève les contenus masqués de toutes les listes (chaînes, recherche, favoris, récents, guide). */
+class ParentalProvider(private val inner: IptvProvider, private val accountId: () -> String) : IptvProvider by inner {
+    private val mutex = Mutex()
+    private val categoryCache = HashMap<ContentType, List<Category>>()
+
+    suspend fun allCategories(type: ContentType): List<Category> = mutex.withLock {
+        categoryCache[type] ?: inner.categories(type).also { categoryCache[type] = it }
+    }
+
+    private suspend fun hiddenIds(type: ContentType): Set<String> {
+        val locked = Parental.locked(accountId())
+        val allowed = Parental.allowed(accountId())
+        return allCategories(type).filter { AdultRules.categoryHidden(type, it, locked, allowed) }.mapTo(HashSet()) { it.id }
+    }
+
+    override suspend fun categories(type: ContentType): List<Category> {
+        val all = allCategories(type)
+        if (Parental.unlocked) return all
+        val hidden = hiddenIds(type)
+        // Une catégorie dont tout le contenu est masqué disparaît aussi.
+        val before = inner.items(type).mapTo(HashSet()) { it.categoryId }
+        val after = items(type).mapTo(HashSet()) { it.categoryId }
+        return all.filter { it.id !in hidden && (it.id in after || it.id !in before) }
+    }
+
+    override suspend fun items(type: ContentType): List<Content> {
+        val all = inner.items(type)
+        if (Parental.unlocked) return all
+        val hidden = hiddenIds(type)
+        val allowed = Parental.allowed(accountId())
+        return all.filterNot { AdultRules.itemHidden(it, hidden, allowed) }
+    }
+}

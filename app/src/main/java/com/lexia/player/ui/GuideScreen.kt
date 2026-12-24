@@ -46,6 +46,7 @@ import com.lexia.player.data.Countries
 import com.lexia.player.data.EpgEntry
 import com.lexia.player.data.GuideGrid
 import com.lexia.player.data.GuideStore
+import com.lexia.player.data.Parental
 import com.lexia.player.data.Session
 import com.lexia.player.i18n.S
 import kotlinx.coroutines.CancellationException
@@ -88,7 +89,7 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
             now = System.currentTimeMillis()
         }
     }
-    LaunchedEffect(provider, reload) {
+    LaunchedEffect(provider, reload, Parental.unlocked) {
         error = null
         guideFailed = false
         try {

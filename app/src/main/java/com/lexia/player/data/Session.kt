@@ -3,7 +3,13 @@ package com.lexia.player.data
 object Session {
     var provider: IptvProvider? = null
 
+    /** Toujours filtré par le contrôle parental. */
     fun build(config: LoginConfig, prefs: Prefs): IptvProvider {
+        // Compte lu au moment du filtrage : à la connexion, il n'est enregistré qu'ensuite.
+        return ParentalProvider(source(config, prefs)) { prefs.currentAccount?.id ?: "none" }
+    }
+
+    private fun source(config: LoginConfig, prefs: Prefs): IptvProvider {
         if (config.mode == LoginConfig.MODE_M3U) {
             // Un lien « get.php?username=…&password=… » est un abonnement Xtream : l'API est bien
             // plus rapide que le téléchargement d'une énorme playlist M3U.
