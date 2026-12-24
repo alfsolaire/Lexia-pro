@@ -11,11 +11,14 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.lexia.player.data.Http
 
 /** Construction commune des lecteurs (plein écran et aperçu). */
@@ -27,7 +30,7 @@ fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false): ExoPlayer {
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(30_000)
     val builder = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
+        .setMediaSourceFactory(SafeMediaSourceFactory(DefaultDataSource.Factory(context, http)))
         .setSeekBackIncrementMs(SEEK_STEP_MS)
         .setSeekForwardIncrementMs(SEEK_STEP_MS)
     if (pauseBuffer) {
@@ -41,6 +44,23 @@ fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false): ExoPlayer {
         )
     }
     return builder.build()
+}
+
+/**
+ * Un format que l'appli ne contient pas (DASH, SmoothStreaming, RTSP) fait lever une exception par media3,
+ * ce qui fermait l'appli (vu le 24/12/2026 dans l'aperçu). On le confie alors au lecteur ordinaire :
+ * il échoue normalement, et [ChannelProblem] explique à l'écran que la chaîne n'est pas lisible.
+ */
+@OptIn(UnstableApi::class)
+private class SafeMediaSourceFactory(
+    private val data: DataSource.Factory,
+    private val normal: DefaultMediaSourceFactory = DefaultMediaSourceFactory(data),
+) : MediaSource.Factory by normal {
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource = try {
+        normal.createMediaSource(mediaItem)
+    } catch (e: RuntimeException) {
+        ProgressiveMediaSource.Factory(data).createMediaSource(mediaItem)
+    }
 }
 
 /** Saut des touches ◀ / ▶ (et ⏪ / ⏩) dans les films et séries. */
