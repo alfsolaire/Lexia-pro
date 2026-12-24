@@ -47,7 +47,7 @@ fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false): ExoPlayer {
 }
 
 /**
- * Un format que l'appli ne contient pas (DASH, SmoothStreaming, RTSP) fait lever une exception par media3,
+ * Un format que l'appli ne contient pas (SmoothStreaming, RTSP ; DASH jusqu'à la 1.13.1) fait lever une exception par media3,
  * ce qui fermait l'appli (vu le 24/12/2026 dans l'aperçu). On le confie alors au lecteur ordinaire :
  * il échoue normalement, et [ChannelProblem] explique à l'écran que la chaîne n'est pas lisible.
  */
