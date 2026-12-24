@@ -4,6 +4,7 @@ import com.lexia.player.i18n.S
 import com.lexia.player.BuildConfig
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import com.lexia.player.R
 import androidx.compose.foundation.background
@@ -40,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.AccountInfo
 import com.lexia.player.data.ContentType
-import com.lexia.player.data.LoginConfig
 import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
@@ -57,15 +57,20 @@ fun HomeScreen(
     onGuide: () -> Unit,
     onPodcasts: () -> Unit,
     onParental: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val config = remember { prefs.load() }
     val accountName = remember { prefs.currentAccount?.name }
     var provider by remember { mutableStateOf(Session.provider) }
     var account by remember { mutableStateOf<AccountInfo?>(null) }
-    var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     val firstFocus = remember { FocusRequester() }
     var showGift by remember { mutableStateOf(false) }
-    LaunchedEffect(showGift) { Charlie.blocked = showGift }
+    var showCharlie by remember { mutableStateOf(false) }
+    LaunchedEffect(showGift, showCharlie) { Charlie.blocked = showGift || showCharlie }
+    if (showCharlie) {
+        CharlieHelpScreen { showCharlie = false }
+        return
+    }
     if (showGift) {
         GiftCodeScreen(onClose = { showGift = false })
         return
@@ -127,7 +132,16 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(APP_TITLE, color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(12.dp))
-                    Image(painterResource(R.drawable.patte), contentDescription = null, modifier = Modifier.size(30.dp))
+                    // La patte : OK dessus explique le jeu de Charlie.
+                    FocusCard(onClick = { showCharlie = true }) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(R.drawable.patte), contentDescription = S.charlieTitle, modifier = Modifier.size(28.dp))
+                            if (Charlie.paws > 0) {
+                                Spacer(Modifier.width(8.dp))
+                                Text("${Charlie.paws}", color = Color(0xFFFFC83D), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
                 accountName?.let { Text(S.accountLabel(it), color = Accent, fontSize = 16.sp) }
             }
@@ -216,18 +230,10 @@ fun HomeScreen(
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-            if (config?.mode == LoginConfig.MODE_XTREAM) {
-                val label = if (liveFormat == "m3u8") "HLS (m3u8)" else "MPEG-TS"
-                TvButton(S.liveFormat(label), {
-                    liveFormat = if (liveFormat == "ts") "m3u8" else "ts"
-                    prefs.liveFormat = liveFormat
-                    rebuild()
-                })
-            }
             TvButton(S.refreshLists, { rebuild() })
             TvButton(S.accounts, onAccounts)
             TvButton(if (Parental.unlocked) "🔓 18+" else "🔒 18+", onParental)
-            TvButton(if (Charlie.enabled) "🐾 ${Charlie.paws}" else "🐾 ${S.charlieOff}", { Charlie.toggle() })
+            TvButton("⚙ " + S.settingsTitle, onSettings)
             Spacer(Modifier.weight(1f))
             Text(
                 S.versionLabel(BuildConfig.VERSION_NAME),

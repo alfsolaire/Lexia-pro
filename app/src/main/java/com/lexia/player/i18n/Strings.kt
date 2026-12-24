@@ -116,7 +116,13 @@ interface Strings {
     val charlieBall: String
     val charlieLost: String
     val charlieBallGone: String
-    val charlieOff: String
+    val settingsTitle: String
+    val settingsClose: String
+    fun charlieWalks(on: Boolean): String
+    val charlieRule: String
+    val charlieTitle: String
+    val charliePoints: String
+    fun charlieScore(n: Int): String
     fun charlieWon(n: Int): String
     val premiumTitle: String
     val tvGuide: String

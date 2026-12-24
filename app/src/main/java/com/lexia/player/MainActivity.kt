@@ -40,6 +40,7 @@ import com.lexia.player.ui.PodcastDetailScreen
 import com.lexia.player.ui.PodcastsScreen
 import com.lexia.player.ui.PaywallScreen
 import com.lexia.player.ui.SeriesScreen
+import com.lexia.player.ui.SettingsScreen
 
 private sealed interface Screen {
     val key: String
@@ -51,6 +52,7 @@ private sealed interface Screen {
     data class Series(val series: Content) : Screen { override val key get() = "series-${series.id}" }
     data object Guide : Screen { override val key = "guide" }
     data object ParentalCode : Screen { override val key = "parental" }
+    data object Settings : Screen { override val key = "settings" }
     data object Podcasts : Screen { override val key = "podcasts" }
     data class PodcastDetail(val podcast: Podcast) : Screen { override val key get() = "podcast-${podcast.feedUrl}" }
 }
@@ -129,6 +131,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
                     onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide) },
+                    onSettings = { stack.add(Screen.Settings) },
                     onParental = { stack.add(Screen.ParentalCode) },
                     onPodcasts = { if (Licensing.ask(Feature.PODCASTS)) stack.add(Screen.Podcasts) },
                 )
@@ -140,6 +143,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                 is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
                 Screen.Guide -> GuideScreen(onPlay) { stack.add(Screen.Login(blank = false)) }
                 Screen.ParentalCode -> ParentalScreen(prefs) { stack.removeAt(stack.lastIndex) }
+                Screen.Settings -> SettingsScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }
                 is Screen.PodcastDetail -> PodcastDetailScreen(current.podcast, prefs, onPlay)
             }

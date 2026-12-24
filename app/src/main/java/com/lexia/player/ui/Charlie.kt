@@ -51,7 +51,7 @@ import kotlin.random.Random
 
 /**
  * Charlie passe de temps en temps dans les menus, jamais pendant une vidéo.
- * ⏯ attrape l'os (ou la balle) ; les flèches et OK ne sont jamais prises. Se coupe avec le bouton 🐾 de l'accueil.
+ * ⏯ attrape l'os (ou la balle) ; les flèches et OK ne sont jamais prises. Se coupe dans ⚙ Réglages.
  */
 object Charlie {
     private lateinit var sp: SharedPreferences
@@ -70,14 +70,14 @@ object Charlie {
 
     fun init(context: Context) {
         sp = context.applicationContext.getSharedPreferences("lexia_charlie", Context.MODE_PRIVATE)
-        enabled = sp.getBoolean("on", true)
+        enabled = sp.getBoolean("walks", true)
         paws = sp.getInt("paws", 0)
     }
 
     fun toggle() {
         enabled = !enabled
         if (!enabled) race = null
-        sp.edit().putBoolean("on", enabled).apply()
+        sp.edit().putBoolean("walks", enabled).apply()
     }
 
     /** true si la touche a servi au jeu. */

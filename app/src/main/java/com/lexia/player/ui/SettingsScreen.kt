@@ -1,0 +1,85 @@
+package com.lexia.player.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lexia.player.BuildConfig
+import com.lexia.player.R
+import com.lexia.player.data.LoginConfig
+import com.lexia.player.data.Prefs
+import com.lexia.player.data.Session
+import com.lexia.player.i18n.S
+
+/** « ⚙ Réglages » : ce qui sert rarement, hors de l'accueil. */
+@Composable
+fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
+    val config = remember { prefs.load() }
+    var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
+    val focus = remember { FocusRequester() }
+    Column(
+        Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("⚙ " + S.settingsTitle, color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        TvButton(S.settingsClose, onClose, Modifier.focusRequester(focus))
+        if (config?.mode == LoginConfig.MODE_XTREAM) {
+            TvButton(S.liveFormat(if (liveFormat == "m3u8") "HLS (m3u8)" else "MPEG-TS"), {
+                liveFormat = if (liveFormat == "ts") "m3u8" else "ts"
+                prefs.liveFormat = liveFormat
+                Session.provider = Session.build(config, prefs)
+            })
+        }
+        TvButton(S.charlieWalks(Charlie.enabled), { Charlie.toggle() })
+        Text(S.charlieRule, color = TextDim, fontSize = 15.sp)
+        Spacer(Modifier.weight(1f))
+        Text(S.versionLabel(BuildConfig.VERSION_NAME), color = TextDim, fontSize = 13.sp)
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+/** La règle du jeu de Charlie, ouverte par la patte de l'accueil. */
+@Composable
+fun CharlieHelpScreen(onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    BackHandler(onBack = onClose)
+    Row(
+        Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(48.dp),
+    ) {
+        Image(painterResource(R.drawable.charlie_pas1), contentDescription = null, modifier = Modifier.width(232.dp).height(200.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(S.charlieTitle, color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(S.charlieRule, color = TextMain, fontSize = 18.sp)
+            Text(S.charliePoints, color = TextMain, fontSize = 18.sp, lineHeight = 28.sp)
+            Text(S.charlieScore(Charlie.paws), color = Color(0xFFFFC83D), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            TvButton(S.settingsClose, onClose, Modifier.focusRequester(focus))
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
