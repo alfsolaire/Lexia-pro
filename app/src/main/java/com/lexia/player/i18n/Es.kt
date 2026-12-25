@@ -27,6 +27,7 @@ object Es : Strings {
     override val qrDescription = "Código QR de conexión"
     override val quickLogin = "📱 Conexión rápida"
     override val qrInstructions = "Escanea este código QR con tu móvil (conectado a la misma Wi-Fi) e introduce tu suscripción en el móvil."
+    override val qrVpn = "Hay una VPN activa en esta TV: la página puede quedarse en blanco en el móvil. Desactívala mientras escaneas y vuelve a activarla después."
     override val qrUnavailable = "Conexión por código QR no disponible: el Fire TV no está conectado a una red local."
     override val playerOnly = "Esta aplicación es solo un reproductor: no ofrece ningún canal ni contenido."
     override val m3uLink = "Enlace M3U"

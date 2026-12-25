@@ -27,6 +27,7 @@ object Ar : Strings {
     override val qrDescription = "رمز QR لتسجيل الدخول"
     override val quickLogin = "📱 تسجيل دخول سريع"
     override val qrInstructions = "امسح رمز QR هذا بهاتفك (المتصل بشبكة Wi-Fi نفسها) وأدخل اشتراكك على الهاتف."
+    override val qrVpn = "شبكة VPN مفعّلة على هذا التلفاز وقد تمنع الهاتف من فتح الصفحة. أوقفها أثناء المسح، ثم أعد تشغيلها."
     override val qrUnavailable = "تسجيل الدخول برمز QR غير متاح: جهاز Fire TV غير متصل بشبكة محلية."
     override val playerOnly = "هذا التطبيق مشغّل فقط: لا يوفّر أي قناة أو محتوى."
     override val m3uLink = "رابط M3U"

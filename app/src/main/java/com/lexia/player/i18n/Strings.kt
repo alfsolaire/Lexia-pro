@@ -35,6 +35,7 @@ interface Strings {
     val qrDescription: String
     val quickLogin: String
     val qrInstructions: String
+    val qrVpn: String
     val qrUnavailable: String
     val playerOnly: String
     val m3uLink: String

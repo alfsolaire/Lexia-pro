@@ -164,6 +164,7 @@ fun GiftCodeScreen(onClose: () -> Unit) {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(S.giftPhoneHint, color = TextDim, fontSize = 15.sp)
+                VpnNotice()
             }
         }
     }

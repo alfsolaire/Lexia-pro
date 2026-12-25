@@ -155,6 +155,7 @@ fun LoginScreen(prefs: Prefs, blank: Boolean, onLoggedIn: () -> Unit) {
                         )
                     }
                 }
+                VpnNotice()
             } else if (qrReady) {
                 Text(
                     S.qrUnavailable,
