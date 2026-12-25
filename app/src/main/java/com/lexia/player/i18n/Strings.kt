@@ -75,6 +75,14 @@ interface Strings {
     val sortAlpha: String
     val sortServer: String
     val pinHint: String
+    val organize: String
+    val myLists: String
+    val myListsEmpty: String
+    val organizeOrderHint: String
+    val organizeMoving: String
+    val allLists: String
+    val organizePickHint: String
+    val organizeDone: String
     val previewHint: String
     val guideXtreamOnly: String
     val loadingGuide: String

@@ -146,8 +146,13 @@ class Prefs(context: Context) {
     fun togglePinned(type: ContentType, categoryId: String): List<String> {
         val current = pinnedCategories(type)
         val updated = if (categoryId in current) current - categoryId else current + categoryId
-        sp.edit().putString("pinned:$accountId:$type", updated.joinToString("\n")).apply()
+        setPinned(type, updated)
         return updated
+    }
+
+    /** Ordre choisi dans « Organiser mes listes ». */
+    fun setPinned(type: ContentType, ids: List<String>) {
+        sp.edit().putString("pinned:$accountId:$type", ids.joinToString("\n")).apply()
     }
 
     /** true : catégories triées de A à Z ; false : ordre du serveur. */

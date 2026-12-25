@@ -78,6 +78,8 @@ fun FocusCard(
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Appui long sur OK = touche ☰ (absente de certaines télécommandes, et que personne ne devine).
+    var longOk by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) focusScale else 1f, label = "focusScale")
     val background = when {
         focused -> Accent.copy(alpha = 0.32f)
@@ -95,12 +97,19 @@ fun FocusCard(
             .clip(shape)
             .onFocusChanged {
                 focused = it.isFocused
+                if (!it.isFocused) longOk = false
                 if (it.isFocused) onFocus?.invoke()
             }
             .onPreviewKeyEvent { event ->
                 if (onMenu != null && event.key == Key.Menu) {
                     if (event.type == KeyEventType.KeyUp) onMenu()
                     true
+                } else if (onMenu != null && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                    when {
+                        event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount > 0 -> { longOk = true; true }
+                        event.type == KeyEventType.KeyUp && longOk -> { longOk = false; onMenu(); true }
+                        else -> false
+                    }
                 } else {
                     false
                 }

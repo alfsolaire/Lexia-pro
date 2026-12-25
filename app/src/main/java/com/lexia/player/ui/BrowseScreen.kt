@@ -105,6 +105,7 @@ fun BrowseScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var favorites by remember { mutableStateOf(prefs.favorites()) }
     var pinned by remember(type) { mutableStateOf(prefs.pinnedCategories(type)) }
+    var organizing by remember { mutableStateOf(false) }
     var sortAlpha by remember { mutableStateOf(prefs.sortCategoriesAlpha) }
     val resumeTick = rememberResumeTick()
     val recents = remember(resumeTick, type) { prefs.recents(type) }
@@ -185,10 +186,13 @@ fun BrowseScreen(
             val countryCounts = remember(countries) { countries.orEmpty().filterNotNull().groupingBy { it }.eachCount() }
             fun countryCategory(code: String) = Category(COUNTRY + code, "🌍 " + Countries.label(code))
             val openCountry = selected.takeIf { it.startsWith(COUNTRY) }?.removePrefix(COUNTRY)
-            val allCats = remember(cats, pinned, sortAlpha, openCountry) {
+            val allCats = remember(cats, pinned, sortAlpha, openCountry, countryCounts) {
                 val regular = cats.filter { it.id != ALL && it.id != FAV && it.id != RECENT }.distinctBy { it.id }
                 val byId = regular.associateBy { it.id }
-                val top = pinned.mapNotNull { byId[it] }
+                val top = pinned.mapNotNull { id ->
+                    val code = id.takeIf { it.startsWith(COUNTRY) }?.removePrefix(COUNTRY)
+                    if (code == null) byId[id] else if (code in countryCounts) countryCategory(code) else null
+                }
                 val rest = regular.filter { it.id !in pinned }.let { list ->
                     if (sortAlpha) {
                         val collator = Collator.getInstance(Locale.getDefault())
@@ -198,7 +202,7 @@ fun BrowseScreen(
                     }
                 }
                 listOf(Category(ALL, S.all), Category(FAV, S.favorites), Category(RECENT, recentLabel)) +
-                    listOfNotNull(openCountry?.let { countryCategory(it) }) + top + rest
+                    listOfNotNull(openCountry?.takeIf { COUNTRY + it !in pinned }?.let { countryCategory(it) }) + top + rest
             }
             // Noms préparés une seule fois, et seulement si on cherche (listes de plusieurs milliers de chaînes).
             val foldedNames = remember(items) { lazy { items.map { SearchText.fold(it.name) } } }
@@ -251,6 +255,15 @@ fun BrowseScreen(
                 }
             }
 
+            if (organizing) {
+                val choices = remember(cats, countryCounts) {
+                    countryCounts.keys.sortedBy { Countries.label(it) }.map { countryCategory(it) } +
+                        cats.filter { it.id != ALL && it.id != FAV && it.id != RECENT }.distinctBy { it.id }
+                }
+                OrganizeScreen(choices, pinned, { pinned = it; prefs.setPinned(type, it) }) { organizing = false }
+                return
+            }
+
             Row(Modifier.fillMaxSize().background(Bg)) {
                 CategoryPanel(
                     title = title,
@@ -274,10 +287,11 @@ fun BrowseScreen(
                     },
                     pinned = pinned,
                     onTogglePin = {
-                        if (it != ALL && it != FAV && it != RECENT && !it.startsWith(COUNTRY) && (it in pinned || Licensing.ask(Feature.PINS))) {
+                        if (it != ALL && it != FAV && it != RECENT && (it in pinned || Licensing.ask(Feature.PINS))) {
                             pinned = prefs.togglePinned(type, it)
                         }
                     },
+                    onOrganize = { if (pinned.isNotEmpty() || Licensing.ask(Feature.PINS)) organizing = true },
                     sortAlpha = sortAlpha,
                     onToggleSort = {
                         sortAlpha = !sortAlpha
@@ -345,6 +359,7 @@ private fun CategoryPanel(
     onSelect: (String) -> Unit,
     pinned: List<String>,
     onTogglePin: (String) -> Unit,
+    onOrganize: () -> Unit,
     sortAlpha: Boolean,
     onToggleSort: () -> Unit,
 ) {
@@ -377,6 +392,10 @@ private fun CategoryPanel(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
+        Spacer(Modifier.height(6.dp))
+        FocusCard(onClick = onOrganize, focusScale = 1.02f, modifier = Modifier.fillMaxWidth()) {
+            Text("★ " + S.organize, color = TextDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
         Text(S.pinHint, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(4.dp))
         LazyColumn(
@@ -398,7 +417,7 @@ private fun CategoryPanel(
                         .then(if (category.id == opened) Modifier.focusRequester(openedFocus) else Modifier),
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (category.id in pinned) Text("📌 ", fontSize = 14.sp)
+                        if (category.id in pinned) Text("★ ", color = Accent, fontSize = 16.sp)
                         Text(
                             category.name, color = TextMain, fontSize = 16.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
