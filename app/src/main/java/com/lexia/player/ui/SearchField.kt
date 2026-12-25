@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -21,6 +23,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.sp
  * ne s'ouvre pas en passant. OK ouvre la saisie ; Retour, ▲ ou ▼ la referment.
  * [onSearch] renvoie true s'il a déplacé la sélection (vers les résultats) ; sinon elle revient sur le bouton.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TvSearchField(
     value: String,
@@ -58,13 +62,19 @@ fun TvSearchField(
         if (editing) {
             runCatching { field.requestFocus() }
         } else if (backToButton) {
+            // Le champ qui disparaît rend la sélection à un élément au hasard : on la reprend juste après,
+            // sauf si « Suivant » l'a envoyée entre-temps vers les résultats (le clavier Fire TV se ferme avant).
+            repeat(3) { withFrameNanos { } }
+            if (backToButton) runCatching { button.requestFocus() }
             backToButton = false
-            runCatching { button.requestFocus() }
         }
     }
 
     if (editing) {
         var hadFocus by remember { mutableStateOf(false) }
+        // Le clavier Fire TV fait perdre la sélection au champ pour « Suivant » comme pour Retour :
+        // on note Retour avant lui, pour ne ramener la sélection au bouton que dans ce cas.
+        var backPressed by remember { mutableStateOf(false) }
         BackHandler { close() }
         OutlinedTextField(
             value = value,
@@ -73,11 +83,17 @@ fun TvSearchField(
             singleLine = true,
             colors = tvFieldColors(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { if (!onSearch()) close() }),
+            keyboardActions = KeyboardActions(onSearch = {
+                if (onSearch()) backToButton = false else close()
+            }),
             modifier = modifier.fillMaxWidth()
                 .focusRequester(field)
                 .onFocusChanged {
-                    if (it.isFocused) hadFocus = true else if (hadFocus) editing = false
+                    if (it.isFocused) hadFocus = true else if (hadFocus) { if (backPressed) close() else editing = false }
+                }
+                .onInterceptKeyBeforeSoftKeyboard { event ->
+                    if (event.key == Key.Back) backPressed = true
+                    false
                 }
                 .onPreviewKeyEvent { event ->
                     val direction = when (event.key) {

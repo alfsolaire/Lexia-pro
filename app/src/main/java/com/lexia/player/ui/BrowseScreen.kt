@@ -72,6 +72,10 @@ import com.lexia.player.data.SearchText
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.lexia.player.data.Countries
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import java.text.Collator
 import java.text.SimpleDateFormat
@@ -81,6 +85,8 @@ import java.util.Locale
 private const val ALL = "__all"
 private const val FAV = "__fav"
 private const val RECENT = "__recent"
+/** Pays trouvé par la recherche : « country:PL ». */
+private const val COUNTRY = "country:"
 
 @Composable
 fun BrowseScreen(
@@ -169,8 +175,18 @@ fun BrowseScreen(
             val counts = remember(items) { items.groupingBy { it.categoryId }.eachCount() }
             val byKey = remember(items) { items.associateBy { favoriteKey(it) } }
             val recentLabel = if (type == ContentType.LIVE) S.recentChannels else S.recentlyWatched
-            val allCats = remember(cats, pinned, sortAlpha) {
-                val regular = cats.filter { it.id != ALL && it.id != FAV && it.id != RECENT }
+            // Pays de chaque chaîne (1.13.4), calculé à part : plusieurs milliers de noms à lire.
+            val countries by produceState<List<String?>?>(null, items, cats) {
+                value = if (type != ContentType.LIVE) null else withContext(Dispatchers.Default) {
+                    val byCategory = cats.associate { it.id to Countries.inText(it.name) }
+                    items.map { Countries.of(it, byCategory[it.categoryId]) }
+                }
+            }
+            val countryCounts = remember(countries) { countries.orEmpty().filterNotNull().groupingBy { it }.eachCount() }
+            fun countryCategory(code: String) = Category(COUNTRY + code, "🌍 " + Countries.label(code))
+            val openCountry = selected.takeIf { it.startsWith(COUNTRY) }?.removePrefix(COUNTRY)
+            val allCats = remember(cats, pinned, sortAlpha, openCountry) {
+                val regular = cats.filter { it.id != ALL && it.id != FAV && it.id != RECENT }.distinctBy { it.id }
                 val byId = regular.associateBy { it.id }
                 val top = pinned.mapNotNull { byId[it] }
                 val rest = regular.filter { it.id !in pinned }.let { list ->
@@ -181,27 +197,39 @@ fun BrowseScreen(
                         list
                     }
                 }
-                listOf(Category(ALL, S.all), Category(FAV, S.favorites), Category(RECENT, recentLabel)) + top + rest
+                listOf(Category(ALL, S.all), Category(FAV, S.favorites), Category(RECENT, recentLabel)) +
+                    listOfNotNull(openCountry?.let { countryCategory(it) }) + top + rest
             }
             // Noms préparés une seule fois, et seulement si on cherche (listes de plusieurs milliers de chaînes).
             val foldedNames = remember(items) { lazy { items.map { SearchText.fold(it.name) } } }
             val words = remember(query) { SearchText.words(query) }
-            // Pendant une recherche : les catégories dont le nom correspond, « Tout » restant en tête pour l'effacer.
-            val shownCats = remember(allCats, words) {
-                if (words.isEmpty()) allCats
-                else allCats.filter {
-                    it.id == ALL || (it.id != FAV && it.id != RECENT && SearchText.matches(SearchText.fold(it.name), words))
-                }
+            val foundCountries = remember(query, countryCounts) {
+                if (countryCounts.isEmpty()) emptyList()
+                else Countries.search(query).filter { it in countryCounts }.sortedBy { Countries.label(it) }
             }
-            val visible = remember(items, selected, words, shownCats, favorites, recents) {
+            // Pendant une recherche : le pays (« pl » = Pologne), puis les catégories dont le nom correspond, « Tout » restant en tête pour l'effacer.
+            val shownCats = remember(allCats, words, foundCountries) {
+                if (words.isEmpty()) allCats
+                else allCats.filter { it.id == ALL } + foundCountries.map { countryCategory(it) } + allCats
+                    .filter { !it.id.startsWith(COUNTRY) && it.id != ALL && it.id != FAV && it.id != RECENT }
+                    .map { it to SearchText.rank(SearchText.fold(it.name), words) }
+                    .filter { it.second >= 0 }.sortedBy { it.second }.map { it.first }
+            }
+            val visible = remember(items, selected, words, shownCats, foundCountries, countries, favorites, recents) {
                 when {
-                    // d'abord les chaînes trouvées par leur nom, puis celles des listes trouvées (« ogolne » montre les chaînes de « OGÓLNE »)
+                    // « pl » : d'abord « PL: … » et les listes « PL | … », puis « CANAL PLAY » ; « ogolne » montre les chaînes de « OGÓLNE »
                     words.isNotEmpty() -> {
-                        val catIds = shownCats.mapTo(HashSet()) { it.id }
-                        val (byName, others) = items.withIndex().partition { (i, _) -> SearchText.matches(foldedNames.value[i], words) }
-                        byName.map { it.value } + others.filter { it.value.categoryId in catIds }.map { it.value }
+                        val catRank = shownCats.filter { it.id != ALL && !it.id.startsWith(COUNTRY) }.associate { it.id to SearchText.rank(SearchText.fold(it.name), words) }
+                        items.mapIndexedNotNull { i, item ->
+                            val name = SearchText.rank(foldedNames.value[i], words)
+                            val cat = catRank[item.categoryId] ?: -1
+                            val country = if (foundCountries.isNotEmpty() && countries?.getOrNull(i) in foundCountries) 0 else -1
+                            val place = listOf(name, cat, country).filter { it >= 0 }.minOrNull() ?: -1
+                            if (place < 0) null else item to place * 2 + (if (name == place) 0 else 1)
+                        }.sortedBy { it.second }.map { it.first }
                     }
                     selected == ALL -> items
+                    openCountry != null -> items.filterIndexed { i, _ -> countries?.getOrNull(i) == openCountry }
                     selected == FAV -> items.filter { favoriteKey(it) in favorites }
                     selected == RECENT -> recents.mapNotNull { byKey[it] }
                     else -> items.filter { it.categoryId == selected }
@@ -235,7 +263,7 @@ fun BrowseScreen(
                             ALL -> items.size
                             FAV -> items.count { favoriteKey(it) in favorites }
                             RECENT -> recents.count { it in byKey }
-                            else -> counts[id] ?: 0
+                            else -> if (id.startsWith(COUNTRY)) countryCounts[id.removePrefix(COUNTRY)] ?: 0 else counts[id] ?: 0
                         }
                     },
                     onSelect = {
@@ -246,7 +274,7 @@ fun BrowseScreen(
                     },
                     pinned = pinned,
                     onTogglePin = {
-                        if (it != ALL && it != FAV && it != RECENT && (it in pinned || Licensing.ask(Feature.PINS))) {
+                        if (it != ALL && it != FAV && it != RECENT && !it.startsWith(COUNTRY) && (it in pinned || Licensing.ask(Feature.PINS))) {
                             pinned = prefs.togglePinned(type, it)
                         }
                     },

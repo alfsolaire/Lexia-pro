@@ -70,6 +70,14 @@ object Countries {
             ?: prefix.find(channel.name)?.let { code(it.groupValues[1]) }
             ?: channel.tvgId?.substringBefore('@')?.substringAfterLast('.', "")?.takeIf { it.length == 2 }?.let { code(it) }
 
+    /** Pays demandés dans une recherche : « pl », « pol » ou le début du nom, quelle que soit la langue (« polo », « polska »). */
+    fun search(query: String): Set<String> {
+        val q = words(query).joinToString(" ")
+        if (q.length < 2) return emptySet()
+        if (q.length <= 3) return setOfNotNull(code(q))
+        return names.filterKeys { it.startsWith(q) }.values.toSet()
+    }
+
     /** Nom affiché dans la langue de l'appareil. */
     fun label(code: String, locale: Locale = Locale.getDefault()): String =
         if (code == ARABIC) Locale("ar").getDisplayLanguage(locale).replaceFirstChar { it.uppercase() }
