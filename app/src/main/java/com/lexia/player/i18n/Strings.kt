@@ -83,6 +83,18 @@ interface Strings {
     val addressCopied: String
     val addressScan: String
     val addressPrivate: String
+    val planHint: String
+    val planRemind: String
+    val planTune: String
+    val planCancel: String
+    val planWatchNow: String
+    val planMine: String
+    val planNone: String
+    val planOpenOnly: String
+    val planNow: String
+    val planKeys: String
+    fun planSoon(time: String): String
+    fun planTuneAt(time: String): String
     val organize: String
     val streamInfo: String
     val infoPicture: String

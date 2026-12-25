@@ -1,5 +1,6 @@
 package com.lexia.player.player
 
+import com.lexia.player.data.Planner
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -85,6 +86,12 @@ class PlayerActivity : ComponentActivity() {
     private val hideOverlay = Runnable { overlay.visibility = View.GONE }
     private lateinit var infoPanel: TextView
     private val streamInfo = StreamInfo()
+    private val planBanner by lazy {
+        PlanBanner(this, lifecycleScope, currentKey = { current?.let { favoriteKey(it) } }) {
+            PlayQueue.sensitive = Parental.unlocked
+            play(PlayQueue.index)
+        }
+    }
     private lateinit var addressPanel: LinearLayout
     private val hideAddress = Runnable { showAddress(false) }
     private val infoTick = object : Runnable {
@@ -241,11 +248,16 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
-        if (::playerView.isInitialized) initPlayer()
+        if (::playerView.isInitialized) {
+            Planner.init(this)
+            initPlayer()
+            planBanner.start()
+        }
     }
 
     override fun onStop() {
         super.onStop()
+        planBanner.stop()
         releasePlayer()
     }
 
@@ -424,6 +436,7 @@ class PlayerActivity : ComponentActivity() {
     private var swallowUp = 0
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (planBanner.onKey(event)) return true
         if (event.action == KeyEvent.ACTION_UP && event.keyCode == swallowUp) {
             swallowUp = 0
             return true

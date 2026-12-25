@@ -51,6 +51,8 @@ import com.lexia.player.data.EpgEntry
 import com.lexia.player.data.GuideGrid
 import com.lexia.player.data.GuideStore
 import com.lexia.player.data.Parental
+import com.lexia.player.data.Planned
+import com.lexia.player.data.Planner
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.PublicGuides
 import com.lexia.player.data.Session
@@ -109,6 +111,8 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
     var onlyListed by rememberSaveable { mutableStateOf(true) }
     // OK une fois : petite image ; OK encore sur la même chaîne : grand écran.
     var preview by remember { mutableStateOf<Content?>(null) }
+    var planning by remember { mutableStateOf<Pair<Int, EpgEntry>?>(null) }
+    var showPlans by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val firstFocus = remember { FocusRequester() }
 
@@ -219,6 +223,8 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
                 Spacer(Modifier.width(8.dp))
             }
             Spacer(Modifier.width(12.dp))
+            Chip("⏰ ${S.planMine}  ${Planner.mine().size}", false) { showPlans = true }
+            Spacer(Modifier.width(8.dp))
             Chip((if (onlyListed) "✓ " else "") + S.guideListed, onlyListed) { onlyListed = !onlyListed }
             Spacer(Modifier.weight(1f))
             val status = when {
@@ -228,7 +234,7 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
                 guide?.isEmpty() == true -> S.guideXtreamOnly
                 else -> null
             }
-            status?.let { Text(it, color = TextDim, fontSize = 14.sp) }
+            status?.let { Text(it, color = TextDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Spacer(Modifier.height(2.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
@@ -264,13 +270,28 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             itemsIndexed(shown) { index, line ->
-                GuideRow(line.channel, line.entries, from, to, now, if (loading) "…" else S.guideNone, { focused = line.channel to it }) {
-                    if (preview?.id == line.channel.id) onPlay(visible, index) else preview = line.channel
+                GuideRow(line.channel, line.entries, from, to, now, if (loading) "…" else S.guideNone, { focused = line.channel to it }) { entry ->
+                    // Émission à venir : on la programme ; émission en cours : on regarde.
+                    if (entry != null && entry.start > System.currentTimeMillis()) planning = index to entry
+                    else if (preview?.id == line.channel.id) onPlay(visible, index) else preview = line.channel
                 }
             }
         }
-        Detail(focused, preview)
+        Detail(focused, preview, now)
     }
+    planning?.let { (index, entry) ->
+        val line = shown.getOrNull(index)
+        if (line == null) planning = null
+        else PlanDialog(
+            line.channel.name, entry.title, entry.start, entry.end, Planner.find(favoriteKey(line.channel), entry.start),
+            onPlan = { tune ->
+                Planner.put(Planned(Planner.account, favoriteKey(line.channel), line.channel.name, entry.title, entry.start, entry.end, tune))
+            },
+            onWatch = { preview = line.channel },
+            onClose = { planning = null },
+        )
+    }
+    if (showPlans) PlansDialog { showPlans = false }
     LaunchedEffect(started) { if (started) runCatching { firstFocus.requestFocus() } }
 }
 
@@ -296,7 +317,7 @@ private fun GuideRow(
     now: Long,
     empty: String,
     onFocus: (EpgEntry?) -> Unit,
-    onOpen: () -> Unit,
+    onOpen: (EpgEntry?) -> Unit,
 ) {
     val cells = remember(entries, from, to) { GuideGrid.cells(entries, from, to) }
     Row(Modifier.fillMaxWidth().height(40.dp)) {
@@ -310,9 +331,10 @@ private fun GuideRow(
         }
         Spacer(Modifier.width(6.dp))
         cells.forEach { cell ->
+            val planned = cell.entry != null && Planner.find(favoriteKey(channel), cell.entry.start) != null
             val live = cell.entry != null && cell.entry.start <= now && cell.entry.end > now
             FocusCard(
-                onClick = onOpen,
+                onClick = { onOpen(cell.entry) },
                 onFocus = { onFocus(cell.entry) },
                 selected = live,
                 focusScale = 1f,
@@ -321,7 +343,7 @@ private fun GuideRow(
             ) {
                 Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
                     Text(
-                        cell.entry?.title ?: if (entries.isEmpty()) empty else "–", color = if (cell.entry == null) TextDim else TextMain,
+                        (if (planned) "⏰ " else "") + (cell.entry?.title ?: if (entries.isEmpty()) empty else "–"), color = if (cell.entry == null) TextDim else TextMain,
                         fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -332,7 +354,7 @@ private fun GuideRow(
 
 /** Émission sélectionnée et petite image de la chaîne, hauteur fixe. */
 @Composable
-private fun Detail(focused: Pair<Content, EpgEntry?>?, preview: Content?) {
+private fun Detail(focused: Pair<Content, EpgEntry?>?, preview: Content?, now: Long) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(DETAIL_HEIGHT).background(Panel, RoundedCornerShape(10.dp))) {
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp, vertical = 6.dp)) {
             val (channel, entry) = focused ?: return@Column
@@ -348,7 +370,12 @@ private fun Detail(focused: Pair<Content, EpgEntry?>?, preview: Content?) {
                 entry?.description.orEmpty(), color = TextDim, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            Text(if (preview?.id == channel.id) S.guideOkFull else S.guideOkPreview, color = Accent, fontSize = 13.sp, maxLines = 1)
+            val hint = when {
+                entry != null && entry.start > now -> S.planHint
+                preview?.id == channel.id -> S.guideOkFull
+                else -> S.guideOkPreview
+            }
+            Text(hint, color = Accent, fontSize = 13.sp, maxLines = 1)
         }
         if (preview != null) {
             LivePreview(

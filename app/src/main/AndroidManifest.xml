@@ -7,6 +7,11 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Raccourci vers Maison : visible seulement sur les télés où elle est installée. -->
+    <queries>
+        <package android:name="fr.magusto.maisontv" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner"

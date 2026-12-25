@@ -79,6 +79,11 @@ fun HomeScreen(
     var sourceError by remember { mutableStateOf<ErrorInfo?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Télés de la famille : l'appli Maison y est installée. Ailleurs, rien n'apparaît.
+    val maison = remember {
+        val pm = context.packageManager
+        pm.getLeanbackLaunchIntentForPackage(MAISON) ?: pm.getLaunchIntentForPackage(MAISON)
+    }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updating by remember { mutableStateOf(false) }
@@ -227,6 +232,7 @@ fun HomeScreen(
             HomeTile(S.movies, "🎬", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.MOVIE) }
             HomeTile(S.series, "🎞", Modifier.weight(1f).height(tileHeight)) { onOpen(ContentType.SERIES) }
             HomeTile(S.podcasts, "🎙", Modifier.weight(1f).height(tileHeight)) { onPodcasts() }
+            if (maison != null) HomeTile("Maison", "🏠", Modifier.weight(1f).height(tileHeight)) { runCatching { context.startActivity(maison) } }
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -246,6 +252,8 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
 }
+
+private const val MAISON = "fr.magusto.maisontv"
 
 @Composable
 private fun HomeTile(title: String, emoji: String, modifier: Modifier, onClick: () -> Unit) {

@@ -15,14 +15,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
+import com.lexia.player.data.Planner
 import com.lexia.player.data.Podcast
 import com.lexia.player.data.ContentType
 import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
+import com.lexia.player.player.PlanBanner
 import com.lexia.player.player.PlayQueue
 import com.lexia.player.player.PreviewPlayer
 import com.lexia.player.player.PlayerActivity
@@ -58,12 +61,31 @@ private sealed interface Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    private val planBanner by lazy {
+        PlanBanner(this, lifecycleScope, currentKey = { null }) {
+            PreviewPlayer.stop()
+            PlayQueue.sensitive = Parental.unlocked
+            startActivity(Intent(this, PlayerActivity::class.java))
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        planBanner.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        planBanner.stop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = Prefs(this)
         Licensing.init(this)
         Parental.init(this)
         Charlie.init(this)
+        Planner.init(this)
         setContent {
             LexiaTheme {
                 App(prefs) { items, index ->
@@ -76,7 +98,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = Charlie.onKey(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = planBanner.onKey(event) || Charlie.onKey(event) || super.dispatchKeyEvent(event)
 }
 
 @Composable
