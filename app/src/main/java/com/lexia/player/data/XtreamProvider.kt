@@ -3,8 +3,10 @@ package com.lexia.player.data
 import com.lexia.player.i18n.S
 import android.net.Uri
 import android.util.Base64
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -71,7 +73,7 @@ class XtreamProvider(
     }
 
     override suspend fun items(type: ContentType): List<Content> = mutex.withLock {
-        cache[type] ?: load(type).also { cache[type] = it }
+        cache[type] ?: withContext(Dispatchers.Default) { load(type) }.also { cache[type] = it }
     }
 
     private suspend fun load(type: ContentType): List<Content> = when (type) {

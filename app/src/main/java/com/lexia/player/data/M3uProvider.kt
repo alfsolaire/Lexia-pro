@@ -43,7 +43,12 @@ class M3uProvider(private val url: String) : IptvProvider {
         all().asSequence().filter { it.type == type }.map { it.categoryId }.distinct()
             .map { Category(it, it) }.toList()
 
-    override suspend fun items(type: ContentType): List<Content> = all().filter { it.type == type }
+    private val byType = java.util.concurrent.ConcurrentHashMap<ContentType, List<Content>>()
+
+    override suspend fun items(type: ContentType): List<Content> {
+        val all = all()
+        return byType.getOrPut(type) { all.filter { it.type == type } }
+    }
 
     override suspend fun seriesDetails(series: Content) = SeriesDetails(null, null, emptyMap())
 

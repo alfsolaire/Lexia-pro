@@ -8,8 +8,10 @@ import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -17,6 +19,7 @@ import java.text.Normalizer
 /** Règles du contrôle parental, sans rien d'Android : testées sur la JVM (src/test). */
 object AdultRules {
     private val notAdult = Regex("""adult swim|young adults?|jeunes? adultes?""")
+    private val marks = Regex("\\p{Mn}+")
     private val adult = Regex(
         """(?<![a-z])(adultes?|adults?|adultos?|adult[ie]|erwachsenen?|doros[lł]ych|xxx+|porno?|pornos?|pornographi\w*|""" +
             """eroti[ckq]\w*|erotyk\w*|erotyczn\w*|hentai|playboy|brazzers|hustler|dorcel)(?![a-z])""" +
@@ -25,7 +28,7 @@ object AdultRules {
 
     /** Le nom d'une catégorie ou d'une chaîne annonce un contenu pour adultes. */
     fun isAdult(name: String): Boolean {
-        val plain = Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+        val plain = (if (name.all { it.code < 128 }) name else Normalizer.normalize(name, Normalizer.Form.NFD).replace(marks, "")).lowercase()
         return adult.containsMatchIn(notAdult.replace(plain, " "))
     }
 
@@ -145,21 +148,27 @@ class ParentalProvider(private val inner: IptvProvider, private val accountId: (
         return allCategories(type).filter { AdultRules.categoryHidden(type, it, locked, allowed) }.mapTo(HashSet()) { it.id }
     }
 
-    override suspend fun categories(type: ContentType): List<Category> {
+    // Hors de l'écran (1.15.2) : lire 14 000 noms bloquait la télé plusieurs secondes, et la Fire TV fermait l'appli.
+    override suspend fun categories(type: ContentType): List<Category> = withContext(Dispatchers.Default) {
         val all = allCategories(type)
-        if (Parental.unlocked) return all
+        if (Parental.unlocked) return@withContext all
         val hidden = hiddenIds(type)
         // Une catégorie dont tout le contenu est masqué disparaît aussi.
         val before = inner.items(type).mapTo(HashSet()) { it.categoryId }
         val after = items(type).mapTo(HashSet()) { it.categoryId }
-        return all.filter { it.id !in hidden && (it.id in after || it.id !in before) }
+        all.filter { it.id !in hidden && (it.id in after || it.id !in before) }
     }
 
-    override suspend fun items(type: ContentType): List<Content> {
+    /** Dernier tri de chaque liste : refait seulement si la liste ou les choix 18+ changent. */
+    private class Sorted(val all: List<Content>, val hidden: Set<String>, val allowed: Set<String>, val shown: List<Content>)
+    private val sorted = java.util.concurrent.ConcurrentHashMap<ContentType, Sorted>()
+
+    override suspend fun items(type: ContentType): List<Content> = withContext(Dispatchers.Default) {
         val all = inner.items(type)
-        if (Parental.unlocked) return all
+        if (Parental.unlocked) return@withContext all
         val hidden = hiddenIds(type)
         val allowed = Parental.allowed(accountId())
-        return all.filterNot { AdultRules.itemHidden(it, hidden, allowed) }
+        sorted[type]?.let { if (it.all === all && it.hidden == hidden && it.allowed == allowed) return@withContext it.shown }
+        all.filterNot { AdultRules.itemHidden(it, hidden, allowed) }.also { sorted[type] = Sorted(all, hidden, allowed, it) }
     }
 }

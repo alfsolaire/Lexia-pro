@@ -177,6 +177,9 @@ fun BrowseScreen(
             val counts = remember(items) { items.groupingBy { it.categoryId }.eachCount() }
             val byKey = remember(items) { items.associateBy { favoriteKey(it) } }
             val recentLabel = if (type == ContentType.LIVE) S.recentChannels else S.recentlyWatched
+            // Noms préparés une seule fois, à part (listes de plusieurs milliers de chaînes).
+            val foldedNames = remember(items) { lazy { items.map { SearchText.fold(it.name) } } }
+            LaunchedEffect(foldedNames) { withContext(Dispatchers.Default) { foldedNames.value } }
             // Pays de chaque chaîne (1.13.4), calculé à part : plusieurs milliers de noms à lire.
             val countries by produceState<List<String?>?>(null, items, cats) {
                 value = if (type != ContentType.LIVE) null else withContext(Dispatchers.Default) {
@@ -205,8 +208,6 @@ fun BrowseScreen(
                 listOf(Category(ALL, S.all), Category(FAV, S.favorites), Category(RECENT, recentLabel)) +
                     listOfNotNull(openCountry?.takeIf { COUNTRY + it !in pinned }?.let { countryCategory(it) }) + top + rest
             }
-            // Noms préparés une seule fois, et seulement si on cherche (listes de plusieurs milliers de chaînes).
-            val foldedNames = remember(items) { lazy { items.map { SearchText.fold(it.name) } } }
             val words = remember(query) { SearchText.words(query) }
             val foundCountries = remember(query, countryCounts) {
                 if (countryCounts.isEmpty()) emptyList()
