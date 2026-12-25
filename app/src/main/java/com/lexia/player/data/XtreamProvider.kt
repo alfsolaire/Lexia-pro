@@ -178,7 +178,8 @@ class XtreamProvider(
             val end = e.str("stop_timestamp")?.toLongOrNull()?.times(1000)
                 ?: parseEpgDate(e.str("stop") ?: e.str("end"))
                 ?: return@mapNotNull null
-            EpgEntry(decodeBase64(e.str("title")) ?: S.untitled, decodeBase64(e.str("description")), start, end)
+            // Horaires sans titre : inutiles, le guide public prend le relais.
+            EpgEntry(decodeBase64(e.str("title")) ?: return@mapNotNull null, decodeBase64(e.str("description")), start, end)
         }.distinctBy { it.start }.sortedBy { it.start }
     }
 

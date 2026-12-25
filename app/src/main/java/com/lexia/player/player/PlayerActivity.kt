@@ -6,12 +6,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
@@ -35,6 +37,7 @@ import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
+import com.lexia.player.data.programmes
 import com.lexia.player.ui.timeRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -72,6 +75,16 @@ class PlayerActivity : ComponentActivity() {
     private val startRecorder = Runnable { recorder?.start() }
     private val handler = Handler(Looper.getMainLooper())
     private val hideOverlay = Runnable { overlay.visibility = View.GONE }
+    private lateinit var infoPanel: TextView
+    private val streamInfo = StreamInfo()
+    private val infoTick = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            val item = PlayQueue.items.getOrNull(PlayQueue.index) ?: return
+            infoPanel.text = streamInfo.text(p, item.name, item.url.orEmpty(), SystemClock.elapsedRealtime())
+            handler.postDelayed(this, 1000)
+        }
+    }
     private val periodicSave = object : Runnable {
         override fun run() {
             saveProgress()
@@ -112,6 +125,17 @@ class PlayerActivity : ComponentActivity() {
             setBackgroundColor(0xB0000000.toInt())
             visibility = View.GONE
         }
+        infoPanel = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 17f
+            setLineSpacing(0f, 1.25f)
+            setPadding(36, 28, 36, 28)
+            setBackgroundColor(0xD0101722.toInt())
+            visibility = View.GONE
+            setOnClickListener { showInfo(false) }
+            isFocusable = false
+        }
+        addInfoButton()
         val root = FrameLayout(this)
         root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(
@@ -119,7 +143,40 @@ class PlayerActivity : ComponentActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
                 .apply { setMargins(56, 48, 56, 0) },
         )
+        root.addView(
+            infoPanel,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
+                .apply { setMargins(56, 48, 56, 0) },
+        )
         setContentView(root)
+    }
+
+    /** Bouton ⓘ dans la barre de lecture, à côté de ⚙ (au doigt ou à la télécommande). */
+    private fun addInfoButton() {
+        val bar = playerView.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls) ?: return
+        val size = (48 * resources.displayMetrics.density).toInt()
+        val button = TextView(this).apply {
+            text = "ⓘ"
+            contentDescription = S.streamInfo
+            setTextColor(Color.WHITE)
+            textSize = 24f
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            setOnFocusChangeListener { v, focused -> v.setBackgroundColor(if (focused) 0x55FFFFFF else Color.TRANSPARENT) }
+            setOnClickListener {
+                showInfo(infoPanel.visibility != View.VISIBLE)
+                playerView.hideController()
+            }
+        }
+        bar.addView(button, 0, LinearLayout.LayoutParams(size, size))
+    }
+
+    private fun showInfo(show: Boolean) {
+        handler.removeCallbacks(infoTick)
+        streamInfo.reset()
+        infoPanel.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) infoTick.run()
     }
 
     override fun onStart() {
@@ -139,7 +196,7 @@ class PlayerActivity : ComponentActivity() {
     private fun initPlayer() {
         if (player != null) return
         PreviewPlayer.stop()
-        val exo = buildExoPlayer(this, pauseBuffer = true)
+        val exo = buildExoPlayer(this, pauseBuffer = true, transfer = streamInfo)
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 // En direct (ou en différé), une coupure renvoie au direct, une fois toutes les 20 s au plus.
@@ -203,6 +260,7 @@ class PlayerActivity : ComponentActivity() {
         epgJob?.cancel()
         handler.removeCallbacks(periodicSave)
         handler.removeCallbacks(hideOverlay)
+        if (::infoPanel.isInitialized) showInfo(false)
         cancelSlowCheck()
         player?.release()
         player = null
@@ -219,6 +277,7 @@ class PlayerActivity : ComponentActivity() {
         stopTimeshift()
         saveProgress()
         current = item
+        streamInfo.reset()
         clearProblem()
         // Une reconnexion automatique ne remet pas le délai à zéro.
         if (!retrying) {
@@ -245,7 +304,7 @@ class PlayerActivity : ComponentActivity() {
             val provider = Session.provider ?: return
             epgJob = lifecycleScope.launch {
                 val epg = try {
-                    provider.shortEpg(item)
+                    provider.programmes(item)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -305,6 +364,20 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::infoPanel.isInitialized) {
+            val open = infoPanel.visibility == View.VISIBLE
+            // ☰ (ou la touche Info) ouvre et ferme les infos du flux ; Retour les ferme sans quitter la chaîne.
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO -> {
+                    if (event.action == KeyEvent.ACTION_UP) showInfo(!open)
+                    return true
+                }
+                KeyEvent.KEYCODE_BACK -> if (open && !playerView.isControllerFullyVisible) {
+                    if (event.action == KeyEvent.ACTION_UP) showInfo(false)
+                    return true
+                }
+            }
+        }
         if (errorShown && event.action == KeyEvent.ACTION_DOWN &&
             (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)
         ) {

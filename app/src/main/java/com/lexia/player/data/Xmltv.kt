@@ -37,6 +37,13 @@ object Xmltv {
         return handler.result.mapValues { (_, list) -> list.sortedBy { it.start }.distinctBy { it.start } }
     }
 
+    /** Guide public : toutes ses chaînes, retrouvées par leur nom simplifié ([PublicGuides.key]). */
+    fun parseAll(input: InputStream, now: Long): Map<String, List<EpgEntry>> {
+        val handler = Handler(null, GuideGrid.base(now), now + AHEAD_MS, MAX_DESCRIPTION)
+        SAXParserFactory.newInstance().newSAXParser().parse(InputSource(unzip(input)), handler)
+        return handler.result.mapValues { (_, list) -> list.sortedBy { it.start }.distinctBy { it.start } }
+    }
+
     private fun unzip(input: InputStream): InputStream {
         val b = BufferedInputStream(input, 64 * 1024)
         b.mark(2)
@@ -62,13 +69,17 @@ object Xmltv {
         return calendar.timeInMillis - offset
     }
 
-    private class Handler(val wanted: Set<String>, val from: Long, val to: Long, val maxDescription: Int) : DefaultHandler() {
+    private class Handler(val wanted: Set<String>?, val from: Long, val to: Long, val maxDescription: Int) : DefaultHandler() {
         val result = HashMap<String, MutableList<EpgEntry>>()
 
         /** Identifiant du guide → clés de la playlist (par identifiant, sinon par nom affiché). */
         private val keys = HashMap<String, MutableSet<String>>()
         private var channel: String? = null
         private var programme: Set<String>? = null
+        private var source = ""
+
+        /** Guide public : la première chaîne qui a un programme garde le nom (« TVP » et « TVP HD »). */
+        private val owner = HashMap<String, String>()
         private var start = 0L
         private var end = 0L
         private var title: String? = null
@@ -81,12 +92,12 @@ object Xmltv {
 
         override fun startElement(uri: String?, local: String?, qName: String, a: Attributes) {
             when (qName) {
-                "channel" -> channel = a.getValue("id")?.also { id -> link(id, normalize(id)) }
+                "channel" -> channel = a.getValue("id")?.also { id -> link(id, id) }
                 "display-name" -> capture = channel != null
                 "programme" -> {
                     programme = null
                     val id = a.getValue("channel") ?: return
-                    link(id, normalize(id))
+                    link(id, id)
                     val target = keys[id]?.takeIf { it.isNotEmpty() } ?: return
                     start = parseTime(a.getValue("start")) ?: return
                     end = parseTime(a.getValue("stop")) ?: (start + 60 * 60 * 1000L)
@@ -94,6 +105,7 @@ object Xmltv {
                     title = null
                     description = null
                     programme = target
+                    source = id
                 }
                 "title" -> capture = programme != null && title == null
                 "desc" -> capture = maxDescription > 0 && programme != null && description == null
@@ -107,7 +119,7 @@ object Xmltv {
 
         override fun endElement(uri: String?, local: String?, qName: String) {
             when (qName) {
-                "display-name" -> if (capture) channel?.let { link(it, normalize(text.toString())) }
+                "display-name" -> if (capture) channel?.let { link(it, text.toString()) }
                 "channel" -> channel = null
                 "title" -> if (capture) title = text.toString().trim().ifEmpty { null }
                 "desc" -> if (capture) description = text.toString().trim().take(maxDescription).ifEmpty { null }
@@ -116,7 +128,7 @@ object Xmltv {
                     val name = title
                     if (target != null && name != null) {
                         val entry = EpgEntry(name, description, start, end)
-                        target.forEach { result.getOrPut(it) { ArrayList(8) }.add(entry) }
+                        target.forEach { if (wanted != null || owner.getOrPut(it) { source } == source) result.getOrPut(it) { ArrayList(8) }.add(entry) }
                     }
                     programme = null
                 }
@@ -125,8 +137,9 @@ object Xmltv {
             capture = false
         }
 
-        private fun link(id: String, key: String) {
-            if (key in wanted) keys.getOrPut(id) { HashSet(2) }.add(key)
+        private fun link(id: String, name: String) {
+            val key = if (wanted == null) PublicGuides.key(name) else normalize(name)
+            if (key.isNotEmpty() && (wanted == null || key in wanted)) keys.getOrPut(id) { HashSet(2) }.add(key)
         }
     }
 }

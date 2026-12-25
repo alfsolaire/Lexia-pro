@@ -70,6 +70,7 @@ import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.SearchText
 import com.lexia.player.data.Session
+import com.lexia.player.data.programmes
 import com.lexia.player.data.favoriteKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -111,7 +112,7 @@ fun BrowseScreen(
     val recents = remember(resumeTick, type) { prefs.recents(type) }
     val canResume = Licensing.has(Feature.RESUME)
     val progress = remember(resumeTick, canResume) { if (canResume) prefs.resumeProgress() else emptyMap() }
-    val showEpg = type == ContentType.LIVE && categories != null && provider.hasGuide
+    val showEpg = type == ContentType.LIVE && categories != null
     var focusedChannel by remember { mutableStateOf<Content?>(null) }
     var epg by remember { mutableStateOf<List<EpgEntry>?>(null) }
     var epgFailed by remember { mutableStateOf(false) }
@@ -123,7 +124,7 @@ fun BrowseScreen(
         delay(350) // évite de solliciter le serveur pendant un défilement rapide
         epgFailed = false
         epg = try {
-            provider.shortEpg(channel)
+            provider.programmes(channel)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

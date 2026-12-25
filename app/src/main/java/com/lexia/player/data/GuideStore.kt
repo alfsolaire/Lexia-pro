@@ -19,7 +19,12 @@ class GuideStore {
     private var startedAt = 0L
 
     /** Le téléchargement continue si l'écran change : il sert à toutes les chaînes. */
-    suspend fun load(urls: List<String>, channels: List<Content>): Map<String, List<EpgEntry>> {
+    suspend fun load(urls: List<String>, channels: List<Content>): Map<String, List<EpgEntry>> = once { fetch(urls, channels, it) }
+
+    /** Guide public : toutes les chaînes du fichier. */
+    suspend fun loadAll(url: String): Map<String, List<EpgEntry>> = once { now -> Http.stream(url) { Xmltv.parseAll(it, now) } }
+
+    private suspend fun once(fetch: suspend (Long) -> Map<String, List<EpgEntry>>): Map<String, List<EpgEntry>> {
         val now = System.currentTimeMillis()
         val current = mutex.withLock {
             val age = now - startedAt
@@ -27,7 +32,7 @@ class GuideStore {
             val failed = old?.isCompleted == true && old.getCompletionExceptionOrNull() != null
             if (old == null || age > REFRESH_MS || (failed && age > RETRY_MS)) {
                 startedAt = now
-                scope.async { fetch(urls, channels, now) }.also { job = it }
+                scope.async { fetch(now) }.also { job = it }
             } else {
                 old
             }

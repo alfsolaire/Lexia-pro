@@ -75,7 +75,20 @@ interface Strings {
     val sortAlpha: String
     val sortServer: String
     val pinHint: String
+    val guideListed: String
+    val guideNone: String
     val organize: String
+    val streamInfo: String
+    val infoPicture: String
+    val infoFps: String
+    val infoVideo: String
+    val infoAudio: String
+    val infoStereo: String
+    val infoRate: String
+    val infoBuffer: String
+    val infoLost: String
+    val infoSource: String
+    val infoClose: String
     val myLists: String
     val myListsEmpty: String
     val organizeOrderHint: String

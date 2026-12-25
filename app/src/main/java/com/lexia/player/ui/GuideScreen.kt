@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,7 +49,10 @@ import com.lexia.player.data.EpgEntry
 import com.lexia.player.data.GuideGrid
 import com.lexia.player.data.GuideStore
 import com.lexia.player.data.Parental
+import com.lexia.player.data.Prefs
+import com.lexia.player.data.PublicGuides
 import com.lexia.player.data.Session
+import com.lexia.player.data.favoriteKey
 import com.lexia.player.i18n.S
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -60,12 +65,26 @@ import java.util.Locale
 private const val ALL = ""
 private const val OTHER = "?"
 
-private class GuideData(val channels: List<Content>, val categories: List<Category>, /** Même ordre que [channels]. */ val countryOf: List<String>) {
+private class GuideData(
+    val channels: List<Content>,
+    val categories: List<Category>,
+    /** Même ordre que [channels]. */
+    val countryOf: List<String>,
+    val favorite: List<Boolean>,
+    /** Nom simplifié, pour le guide public de son pays. */
+    val keys: List<String>,
+) {
+    /** Pays des chaînes favorites, du plus fréquent au moins fréquent. */
+    val favoriteCountries: List<String> =
+        countryOf.filterIndexed { i, c -> favorite[i] && c != OTHER }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }.map { it.first }
+
     /** Pays présents, du plus fourni au moins fourni. */
     val countries: List<Pair<String, Int>> =
         countryOf.groupingBy { it }.eachCount().toList()
-            .sortedWith(compareBy({ it.first == OTHER }, { -it.second }))
+            .sortedWith(compareBy({ it.first == OTHER }, { it.first !in favoriteCountries }, { -it.second }))
 }
+
+private class GuideLine(val channel: Content, val entries: List<EpgEntry>)
 
 /** Guide de toutes les chaînes : filtre par pays puis par catégorie, trois heures à l'écran. */
 @Composable
@@ -81,6 +100,12 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
     var shift by rememberSaveable { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf<Pair<Content, EpgEntry?>?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    // Guides publics par pays, quand le fournisseur ne donne rien.
+    var extra by remember { mutableStateOf<Map<String, Map<String, List<EpgEntry>>>>(emptyMap()) }
+    var extraLoading by remember { mutableStateOf(false) }
+    var started by rememberSaveable { mutableStateOf(false) }
+    var onlyListed by rememberSaveable { mutableStateOf(true) }
+    val context = LocalContext.current
     val firstFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -97,7 +122,12 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
             val categories = provider.categories(ContentType.LIVE)
             data = withContext(Dispatchers.Default) {
                 val byCategory = categories.associate { it.id to Countries.inText(it.name) }
-                GuideData(channels, categories, channels.map { Countries.of(it, byCategory[it.categoryId]) ?: OTHER })
+                val favorites = Prefs(context).favorites()
+                val countries = channels.map { Countries.of(it, byCategory[it.categoryId]) ?: OTHER }
+                GuideData(
+                    channels, categories, countries, channels.map { favoriteKey(it) in favorites },
+                    channels.mapIndexed { i, c -> if (PublicGuides.covers(countries[i])) PublicGuides.key(c.name) else "" },
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -125,6 +155,26 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
         return
     }
 
+    // On ouvre sur le pays des favoris plutôt que sur des milliers de chaînes.
+    LaunchedEffect(d) {
+        if (!started) d.favoriteCountries.firstOrNull()?.let { country = it }
+        started = true
+    }
+    LaunchedEffect(d, country) {
+        val wanted = (if (country == ALL) d.countries.map { it.first } else listOf(country)).filter { PublicGuides.covers(it) && it !in extra }
+        extraLoading = wanted.isNotEmpty()
+        for (code in wanted) {
+            try {
+                extra = extra + (code to PublicGuides.load(code))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Le guide du fournisseur reste affiché.
+            }
+        }
+        extraLoading = false
+    }
+
     val inCountry = remember(d, country) {
         if (country == ALL) d.channels else d.channels.filterIndexed { i, _ -> d.countryOf[i] == country }
     }
@@ -132,9 +182,25 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
         val present = inCountry.mapTo(HashSet()) { it.categoryId }
         d.categories.filter { it.id in present }.distinctBy { it.id }
     }
-    val visible = remember(inCountry, category) {
-        if (category == ALL) inCountry else inCountry.filter { it.categoryId == category }
+    val lines by produceState<List<GuideLine>?>(null, d, country, category, guide, extra, onlyListed) {
+        value = withContext(Dispatchers.Default) {
+            val listed = ArrayList<GuideLine>()
+            val favorites = ArrayList<GuideLine>()
+            val others = ArrayList<GuideLine>()
+            d.channels.forEachIndexed { i, channel ->
+                if (country != ALL && d.countryOf[i] != country) return@forEachIndexed
+                if (category != ALL && channel.categoryId != category) return@forEachIndexed
+                val entries = guide?.let { GuideStore.entries(it, channel) }.orEmpty()
+                    .ifEmpty { extra[d.countryOf[i]]?.get(d.keys[i]).orEmpty() }
+                (if (d.favorite[i]) favorites else if (entries.isNotEmpty()) listed else others) += GuideLine(channel, entries)
+            }
+            // Favoris, puis chaînes avec programme ; les autres seulement si on le demande, ou s'il n'y a rien d'autre.
+            favorites + listed + if (onlyListed && (listed.isNotEmpty() || favorites.any { it.entries.isNotEmpty() })) emptyList() else others
+        }
     }
+    val shown = lines.orEmpty()
+    val visible = remember(lines) { shown.map { it.channel } }
+    val loading = guide == null || extraLoading
     val from = GuideGrid.base(now) + shift * GuideGrid.HALF_HOUR
     val to = from + GuideGrid.WINDOW
     val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -148,9 +214,12 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
                 Chip(clock.format(Date(GuideGrid.base(now) + s * GuideGrid.HALF_HOUR)), shift == s) { shift = s }
                 Spacer(Modifier.width(8.dp))
             }
+            Spacer(Modifier.width(12.dp))
+            Chip((if (onlyListed) "✓ " else "") + S.guideListed, onlyListed) { onlyListed = !onlyListed }
             Spacer(Modifier.weight(1f))
             val status = when {
-                guide == null -> S.loadingGuide
+                loading -> S.loadingGuide
+                shown.any { it.entries.isNotEmpty() } -> null
                 guideFailed -> S.epgUnavailable
                 guide?.isEmpty() == true -> S.guideXtreamOnly
                 else -> null
@@ -160,13 +229,13 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
         Spacer(Modifier.height(2.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
             item {
-                Chip("${S.all}  ${d.channels.size}", country == ALL, Modifier.focusRequester(firstFocus)) {
+                Chip("${S.all}  ${d.channels.size}", country == ALL, if (country == ALL) Modifier.focusRequester(firstFocus) else Modifier) {
                     country = ALL
                     category = ALL
                 }
             }
             items(d.countries, key = { it.first }) { (code, count) ->
-                Chip("${if (code == OTHER) S.otherCountries else Countries.label(code)}  $count", country == code) {
+                Chip("${if (code == OTHER) S.otherCountries else Countries.label(code)}  $count", country == code, if (country == code) Modifier.focusRequester(firstFocus) else Modifier) {
                     country = code
                     category = ALL
                 }
@@ -190,14 +259,13 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
             contentPadding = PaddingValues(4.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            itemsIndexed(visible) { index, channel ->
-                val entries = guide?.let { GuideStore.entries(it, channel) }.orEmpty()
-                GuideRow(channel, entries, from, to, now, { focused = channel to it }) { onPlay(visible, index) }
+            itemsIndexed(shown) { index, line ->
+                GuideRow(line.channel, line.entries, from, to, now, if (loading) "…" else S.guideNone, { focused = line.channel to it }) { onPlay(visible, index) }
             }
         }
         Detail(focused)
     }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    LaunchedEffect(started) { if (started) runCatching { firstFocus.requestFocus() } }
 }
 
 private val CHANNEL_WIDTH = 190.dp
@@ -220,6 +288,7 @@ private fun GuideRow(
     from: Long,
     to: Long,
     now: Long,
+    empty: String,
     onFocus: (EpgEntry?) -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -246,7 +315,7 @@ private fun GuideRow(
             ) {
                 Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
                     Text(
-                        cell.entry?.title ?: "–", color = if (cell.entry == null) TextDim else TextMain,
+                        cell.entry?.title ?: if (entries.isEmpty()) empty else "–", color = if (cell.entry == null) TextDim else TextMain,
                         fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }

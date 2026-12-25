@@ -14,6 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -23,12 +24,13 @@ import com.lexia.player.data.Http
 
 /** Construction commune des lecteurs (plein écran et aperçu). */
 @OptIn(UnstableApi::class)
-fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false): ExoPlayer {
+fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false, transfer: TransferListener? = null): ExoPlayer {
     val http = DefaultHttpDataSource.Factory()
         .setUserAgent(Http.USER_AGENT)
         .setAllowCrossProtocolRedirects(true)
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(30_000)
+        .setTransferListener(transfer)
     val builder = ExoPlayer.Builder(context)
         .setMediaSourceFactory(SafeMediaSourceFactory(DefaultDataSource.Factory(context, http)))
         .setSeekBackIncrementMs(SEEK_STEP_MS)
