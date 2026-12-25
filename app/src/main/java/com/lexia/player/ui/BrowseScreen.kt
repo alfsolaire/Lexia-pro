@@ -25,9 +25,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -45,7 +43,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +68,7 @@ import com.lexia.player.data.EpgEntry
 import com.lexia.player.data.MovieInfo
 import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
+import com.lexia.player.data.SearchText
 import com.lexia.player.data.Session
 import com.lexia.player.data.favoriteKey
 import kotlinx.coroutines.CancellationException
@@ -185,10 +183,24 @@ fun BrowseScreen(
                 }
                 listOf(Category(ALL, S.all), Category(FAV, S.favorites), Category(RECENT, recentLabel)) + top + rest
             }
-            val visible = remember(items, selected, query, favorites, recents) {
-                val q = query.trim()
+            // Noms préparés une seule fois, et seulement si on cherche (listes de plusieurs milliers de chaînes).
+            val foldedNames = remember(items) { lazy { items.map { SearchText.fold(it.name) } } }
+            val words = remember(query) { SearchText.words(query) }
+            // Pendant une recherche : les catégories dont le nom correspond, « Tout » restant en tête pour l'effacer.
+            val shownCats = remember(allCats, words) {
+                if (words.isEmpty()) allCats
+                else allCats.filter {
+                    it.id == ALL || (it.id != FAV && it.id != RECENT && SearchText.matches(SearchText.fold(it.name), words))
+                }
+            }
+            val visible = remember(items, selected, words, shownCats, favorites, recents) {
                 when {
-                    q.isNotEmpty() -> items.filter { it.name.contains(q, ignoreCase = true) }
+                    // d'abord les chaînes trouvées par leur nom, puis celles des listes trouvées (« ogolne » montre les chaînes de « OGÓLNE »)
+                    words.isNotEmpty() -> {
+                        val catIds = shownCats.mapTo(HashSet()) { it.id }
+                        val (byName, others) = items.withIndex().partition { (i, _) -> SearchText.matches(foldedNames.value[i], words) }
+                        byName.map { it.value } + others.filter { it.value.categoryId in catIds }.map { it.value }
+                    }
                     selected == ALL -> items
                     selected == FAV -> items.filter { favoriteKey(it) in favorites }
                     selected == RECENT -> recents.mapNotNull { byKey[it] }
@@ -214,7 +226,7 @@ fun BrowseScreen(
             Row(Modifier.fillMaxSize().background(Bg)) {
                 CategoryPanel(
                     title = title,
-                    categories = allCats,
+                    categories = shownCats,
                     selected = selected,
                     query = query,
                     onQuery = { query = it },
@@ -254,9 +266,10 @@ fun BrowseScreen(
                     if (visible.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                when (selected) {
-                                    FAV -> S.noFavorites
-                                    RECENT -> S.nothingRecent
+                                when {
+                                    words.isNotEmpty() -> S.noContent
+                                    selected == FAV -> S.noFavorites
+                                    selected == RECENT -> S.nothingRecent
                                     else -> S.noContent
                                 },
                                 color = TextDim, fontSize = 18.sp,
@@ -309,19 +322,25 @@ private fun CategoryPanel(
 ) {
     val focusManager = LocalFocusManager.current
     val firstFocus = remember { FocusRequester() }
+    // Liste ouverte depuis une recherche : la liste complète revient, la sélection reste sur elle.
+    val state = remember { LazyListState() }
+    val openedFocus = remember { FocusRequester() }
+    var opened by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(opened, categories) {
+        val index = opened?.let { id -> categories.indexOfFirst { it.id == id } } ?: -1
+        if (index >= 0 && query.isEmpty()) {
+            state.scrollToItem((index - 2).coerceAtLeast(0))
+            withFrameNanos { }
+            runCatching { openedFocus.requestFocus() }
+            opened = null
+        }
+    }
     Column(Modifier.width(270.dp).fillMaxHeight().background(Panel).padding(16.dp)) {
         Text(title, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            label = { Text(S.search) },
-            singleLine = true,
-            colors = tvFieldColors(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.moveFocus(FocusDirection.Right) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        TvSearchField(query, onQuery, S.search) {
+            focusManager.moveFocus(FocusDirection.Right) || focusManager.moveFocus(FocusDirection.Down)
+        }
         Spacer(Modifier.height(8.dp))
         FocusCard(onClick = onToggleSort, focusScale = 1.02f, modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -333,17 +352,22 @@ private fun CategoryPanel(
         Text(S.pinHint, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(4.dp))
         LazyColumn(
+            state = state,
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
         ) {
             itemsIndexed(categories) { index, category ->
                 FocusCard(
-                    onClick = { onSelect(category.id) },
+                    onClick = {
+                        if (query.isNotEmpty()) opened = category.id
+                        onSelect(category.id)
+                    },
                     onMenu = { onTogglePin(category.id) },
                     selected = category.id == selected,
                     focusScale = 1.02f,
                     modifier = Modifier.fillMaxWidth()
-                        .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
+                        .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                        .then(if (category.id == opened) Modifier.focusRequester(openedFocus) else Modifier),
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (category.id in pinned) Text("📌 ", fontSize = 14.sp)

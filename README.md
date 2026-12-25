@@ -8,7 +8,7 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 ## Fonctionnalités
 
 - **Connexion Xtream Codes** (serveur, utilisateur, mot de passe) ou **playlist M3U / M3U8**.
-- **TV en direct** : catégories, liste des chaînes avec logos, recherche, favoris.
+- **TV en direct** : catégories, liste des chaînes avec logos, recherche, favoris. Recherche (1.13.3) : le clavier ne s'ouvre qu'en appuyant sur OK ; elle trouve les chaînes **et** les catégories, sans tenir compte des accents.
 - **Films** (VOD) : grille d'affiches par catégorie.
 - **Séries** : saisons et épisodes, enchaînement automatique de l'épisode suivant.
 - **Lecteur** : MPEG-TS, HLS, MP4, MKV… avec changement de chaîne par ▲/▼ ou CH+/CH−.

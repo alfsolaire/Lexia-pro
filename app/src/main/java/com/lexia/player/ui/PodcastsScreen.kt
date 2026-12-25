@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -130,16 +129,10 @@ fun PodcastsScreen(prefs: Prefs, onOpen: (Podcast) -> Unit) {
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) {
             if (section == SEARCH) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(S.podcastSearch) },
-                    singleLine = true,
-                    colors = tvFieldColors(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { submittedQuery = query }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                TvSearchField(query, { query = it }, S.podcastSearch) {
+                    submittedQuery = query
+                    false
+                }
                 Spacer(Modifier.height(8.dp))
                 TvButton(S.podcastSearch, { submittedQuery = query })
                 Spacer(Modifier.height(12.dp))
