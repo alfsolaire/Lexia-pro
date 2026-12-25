@@ -77,6 +77,8 @@ interface Strings {
     val pinHint: String
     val guideListed: String
     val guideNone: String
+    val guideOkPreview: String
+    val guideOkFull: String
     val organize: String
     val streamInfo: String
     val infoPicture: String

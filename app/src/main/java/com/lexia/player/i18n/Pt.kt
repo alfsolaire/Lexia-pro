@@ -78,6 +78,8 @@ object Pt : Strings {
     override val infoClose = "Voltar: fechar"
     override val guideListed = "Com programação"
     override val guideNone = "Sem programação"
+    override val guideOkPreview = "OK: pré-visualizar"
+    override val guideOkFull = "OK: ver em ecrã inteiro"
     override val organize = "Organizar as minhas listas"
     override val myLists = "As minhas listas primeiro"
     override val myListsEmpty = "Assinale listas à direita: aparecerão primeiro."

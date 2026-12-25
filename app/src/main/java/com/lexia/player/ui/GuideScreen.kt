@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
@@ -105,6 +107,8 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
     var extraLoading by remember { mutableStateOf(false) }
     var started by rememberSaveable { mutableStateOf(false) }
     var onlyListed by rememberSaveable { mutableStateOf(true) }
+    // OK une fois : petite image ; OK encore sur la même chaîne : grand écran.
+    var preview by remember { mutableStateOf<Content?>(null) }
     val context = LocalContext.current
     val firstFocus = remember { FocusRequester() }
 
@@ -260,10 +264,12 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             itemsIndexed(shown) { index, line ->
-                GuideRow(line.channel, line.entries, from, to, now, if (loading) "…" else S.guideNone, { focused = line.channel to it }) { onPlay(visible, index) }
+                GuideRow(line.channel, line.entries, from, to, now, if (loading) "…" else S.guideNone, { focused = line.channel to it }) {
+                    if (preview?.id == line.channel.id) onPlay(visible, index) else preview = line.channel
+                }
             }
         }
-        Detail(focused)
+        Detail(focused, preview)
     }
     LaunchedEffect(started) { if (started) runCatching { firstFocus.requestFocus() } }
 }
@@ -324,22 +330,33 @@ private fun GuideRow(
     }
 }
 
-/** Émission sélectionnée, hauteur fixe. */
+/** Émission sélectionnée et petite image de la chaîne, hauteur fixe. */
 @Composable
-private fun Detail(focused: Pair<Content, EpgEntry?>?) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 4.dp).height(66.dp)
-            .background(Panel, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 5.dp),
-    ) {
-        val (channel, entry) = focused ?: return@Column
-        Row {
+private fun Detail(focused: Pair<Content, EpgEntry?>?, preview: Content?) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(DETAIL_HEIGHT).background(Panel, RoundedCornerShape(10.dp))) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            val (channel, entry) = focused ?: return@Column
             Text(
                 entry?.title ?: channel.name, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(12.dp))
-            if (entry != null) Text("${timeRange(entry)}  ·  ${channel.name}", color = Accent, fontSize = 13.sp, maxLines = 1)
+            Text(
+                if (entry != null) "${timeRange(entry)}  ·  ${channel.name}" else S.guideNone,
+                color = Accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                entry?.description.orEmpty(), color = TextDim, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            Text(if (preview?.id == channel.id) S.guideOkFull else S.guideOkPreview, color = Accent, fontSize = 13.sp, maxLines = 1)
         }
-        Text(entry?.description.orEmpty(), color = TextDim, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (preview != null) {
+            LivePreview(
+                preview, Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(10.dp)),
+                waitMs = 0, small = true,
+            )
+        }
     }
 }
+
+private val DETAIL_HEIGHT = 112.dp

@@ -363,7 +363,22 @@ class PlayerActivity : ComponentActivity() {
         handler.postDelayed(hideOverlay, durationMs)
     }
 
+    /** Touche déjà traitée à l'appui : son relâchement ne doit pas ouvrir les boutons du lecteur (sinon on ne peut plus zapper). */
+    private var swallowUp = 0
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == swallowUp) {
+            swallowUp = 0
+            return true
+        }
+        if (handleKey(event)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode !in KEYS_ON_RELEASE) swallowUp = event.keyCode
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun handleKey(event: KeyEvent): Boolean {
         if (::infoPanel.isInitialized) {
             val open = infoPanel.visibility == View.VISIBLE
             // ☰ (ou la touche Info) ouvre et ferme les infos du flux ; Retour les ferme sans quitter la chaîne.
@@ -445,7 +460,14 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
-        return super.dispatchKeyEvent(event)
+        // CH+ / CH- zappent même quand les boutons sont affichés.
+        if (isLive && event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP || event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN)
+        ) {
+            play(PlayQueue.index + if (event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP) 1 else -1)
+            return true
+        }
+        return false
     }
 
     /**
@@ -530,7 +552,9 @@ class PlayerActivity : ComponentActivity() {
         if (problemShown) overlay.visibility = View.GONE
         problemShown = false
         errorShown = false
-        playerView.controllerAutoShow = true
+        // En direct, les boutons ne s'ouvrent que sur OK : ils gênaient pour zapper.
+        playerView.controllerAutoShow = !isLive
+        if (isLive) playerView.hideController()
     }
 
     /** Pochette du podcast affichée en grand pendant la lecture audio (pas de piste vidéo). */
@@ -557,6 +581,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Traitées au relâchement (☰, Info, Retour). */
+        private val KEYS_ON_RELEASE = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BACK)
         private const val PODCAST_STEP_MS = 30_000L
         private const val MAX_TIMESHIFT_BYTES = 2L * 1024 * 1024 * 1024
         private const val SAVE_INTERVAL_MS = 15_000L

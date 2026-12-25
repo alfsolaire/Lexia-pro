@@ -78,6 +78,8 @@ object Pl : Strings {
     override val infoClose = "Wstecz: zamknij"
     override val guideListed = "Z programem"
     override val guideNone = "Brak programu"
+    override val guideOkPreview = "OK: mały podgląd"
+    override val guideOkFull = "OK: pełny ekran"
     override val organize = "Uporządkuj moje listy"
     override val myLists = "Moje listy na początku"
     override val myListsEmpty = "Zaznacz listy po prawej: pojawią się na początku."

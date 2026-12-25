@@ -78,6 +78,8 @@ object Ar : Strings {
     override val infoClose = "رجوع: إغلاق"
     override val guideListed = "مع البرامج"
     override val guideNone = "لا توجد برامج"
+    override val guideOkPreview = "OK: معاينة صغيرة"
+    override val guideOkFull = "OK: ملء الشاشة"
     override val organize = "تنظيم قوائمي"
     override val myLists = "قوائمي أولاً"
     override val myListsEmpty = "حدّد قوائم على الجانب الآخر لتظهر أولاً."

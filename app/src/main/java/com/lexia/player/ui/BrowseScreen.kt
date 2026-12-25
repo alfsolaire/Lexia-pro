@@ -594,7 +594,7 @@ private fun EpgPanel(channel: Content?, epg: List<EpgEntry>?, hasGuide: Boolean,
 
 /** Aperçu vidéo de la chaîne sélectionnée (démarre après une courte pause sur la chaîne). */
 @Composable
-private fun LivePreview(channel: Content?, modifier: Modifier) {
+fun LivePreview(channel: Content?, modifier: Modifier, waitMs: Long = 900, small: Boolean = false) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(true) }
@@ -621,7 +621,7 @@ private fun LivePreview(channel: Content?, modifier: Modifier) {
         PreviewPlayer.stop()
         val url = channel?.url ?: return@LaunchedEffect
         if (!active) return@LaunchedEffect
-        delay(900) // laisse défiler la liste sans ouvrir un flux par chaîne
+        delay(waitMs) // laisse défiler la liste sans ouvrir un flux par chaîne
         PreviewPlayer.play(context, url)
         delay(ChannelProblem.SLOW_MS)
         PreviewPlayer.checkSlow()
@@ -647,8 +647,9 @@ private fun LivePreview(channel: Content?, modifier: Modifier) {
         PreviewPlayer.problem?.let {
             val info = it.info("")
             Text(
-                "⚠  ${info.problem}\n${info.action}", color = Color.White, fontSize = 13.sp, lineHeight = 17.sp,
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.75f)).padding(12.dp),
+                if (small) "⚠  ${info.problem}" else "⚠  ${info.problem}\n${info.action}",
+                color = Color.White, fontSize = if (small) 11.sp else 13.sp, lineHeight = if (small) 14.sp else 17.sp,
+                modifier = Modifier.background(Color.Black.copy(alpha = 0.75f)).padding(if (small) 6.dp else 12.dp),
             )
         }
     }

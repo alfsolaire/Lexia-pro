@@ -78,6 +78,8 @@ object En : Strings {
     override val infoClose = "Back: close"
     override val guideListed = "With listings"
     override val guideNone = "No listings"
+    override val guideOkPreview = "OK: small preview"
+    override val guideOkFull = "OK: watch full screen"
     override val organize = "Organize my lists"
     override val myLists = "My lists first"
     override val myListsEmpty = "Tick lists on the right: they will come first."
