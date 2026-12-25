@@ -1,5 +1,13 @@
 package com.lexia.player.player
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
+import android.widget.ImageView
+import androidx.compose.ui.graphics.asAndroidBitmap
+import com.lexia.player.ui.qrBitmap
 import com.lexia.player.i18n.S
 import android.graphics.Color
 import android.net.Uri
@@ -77,6 +85,8 @@ class PlayerActivity : ComponentActivity() {
     private val hideOverlay = Runnable { overlay.visibility = View.GONE }
     private lateinit var infoPanel: TextView
     private val streamInfo = StreamInfo()
+    private lateinit var addressPanel: LinearLayout
+    private val hideAddress = Runnable { showAddress(false) }
     private val infoTick = object : Runnable {
         override fun run() {
             val p = player ?: return
@@ -135,7 +145,18 @@ class PlayerActivity : ComponentActivity() {
             setOnClickListener { showInfo(false) }
             isFocusable = false
         }
-        addInfoButton()
+        addressPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(36, 28, 36, 28)
+            setBackgroundColor(0xF0101722.toInt())
+            visibility = View.GONE
+            setOnClickListener { showAddress(false) }
+            isFocusable = false
+        }
+        // Ajoutés à gauche de la barre : ⓘ d'abord, puis ⧉ à sa droite.
+        addBarButton("⧉", S.copyAddress, 0) { showAddress(true) }
+        addBarButton("ⓘ", S.streamInfo, 0) { showInfo(infoPanel.visibility != View.VISIBLE) }
         val root = FrameLayout(this)
         root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(
@@ -148,16 +169,20 @@ class PlayerActivity : ComponentActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
                 .apply { setMargins(56, 48, 56, 0) },
         )
+        root.addView(
+            addressPanel,
+            FrameLayout.LayoutParams((420 * resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        )
         setContentView(root)
     }
 
-    /** Bouton ⓘ dans la barre de lecture, à côté de ⚙ (au doigt ou à la télécommande). */
-    private fun addInfoButton() {
+    /** Bouton dans la barre de lecture, à côté de ⚙ (au doigt ou à la télécommande). */
+    private fun addBarButton(symbol: String, label: String, at: Int, action: () -> Unit) {
         val bar = playerView.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls) ?: return
         val size = (48 * resources.displayMetrics.density).toInt()
         val button = TextView(this).apply {
-            text = "ⓘ"
-            contentDescription = S.streamInfo
+            text = symbol
+            contentDescription = label
             setTextColor(Color.WHITE)
             textSize = 24f
             gravity = Gravity.CENTER
@@ -165,11 +190,42 @@ class PlayerActivity : ComponentActivity() {
             isClickable = true
             setOnFocusChangeListener { v, focused -> v.setBackgroundColor(if (focused) 0x55FFFFFF else Color.TRANSPARENT) }
             setOnClickListener {
-                showInfo(infoPanel.visibility != View.VISIBLE)
+                action()
                 playerView.hideController()
             }
         }
-        bar.addView(button, 0, LinearLayout.LayoutParams(size, size))
+        bar.addView(button, at, LinearLayout.LayoutParams(size, size))
+    }
+
+    /**
+     * Copie l'adresse du flux et la montre en QR code, pour la récupérer au téléphone. Elle contient souvent
+     * l'identifiant et le mot de passe de l'abonnement : jamais écrite à l'écran, et le QR code disparaît seul.
+     */
+    private fun showAddress(show: Boolean) {
+        handler.removeCallbacks(hideAddress)
+        addressPanel.removeAllViews()
+        addressPanel.visibility = View.GONE
+        val url = current?.url?.takeIf { show && it.isNotBlank() } ?: return
+        val clip = ClipData.newPlainText(S.copyAddress, url)
+        if (Build.VERSION.SDK_INT >= 33) {
+            clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+        }
+        val copied = runCatching { getSystemService(ClipboardManager::class.java).setPrimaryClip(clip) }.isSuccess
+        fun line(text: String, size: Float) = TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        val side = (220 * resources.displayMetrics.density).toInt()
+        if (copied) addressPanel.addView(line(S.addressCopied, 20f))
+        runCatching { qrBitmap(url).asAndroidBitmap() }.getOrNull()?.let { qr ->
+            addressPanel.addView(ImageView(this).apply { setImageBitmap(qr) }, LinearLayout.LayoutParams(side, side).apply { setMargins(0, 24, 0, 24) })
+            addressPanel.addView(line(S.addressScan, 16f))
+        }
+        addressPanel.addView(line("⚠  " + S.addressPrivate, 14f).apply { setTextColor(0xFFFFC46B.toInt()); setPadding(0, 16, 0, 0) })
+        addressPanel.visibility = View.VISIBLE
+        handler.postDelayed(hideAddress, ADDRESS_MS)
     }
 
     private fun showInfo(show: Boolean) {
@@ -261,6 +317,7 @@ class PlayerActivity : ComponentActivity() {
         handler.removeCallbacks(periodicSave)
         handler.removeCallbacks(hideOverlay)
         if (::infoPanel.isInitialized) showInfo(false)
+        if (::addressPanel.isInitialized) showAddress(false)
         cancelSlowCheck()
         player?.release()
         player = null
@@ -379,6 +436,20 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun handleKey(event: KeyEvent): Boolean {
+        // QR code de l'adresse affiché : Retour ou OK le ferment, une autre touche aussi puis agit normalement.
+        if (::addressPanel.isInitialized && addressPanel.visibility == View.VISIBLE) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BACK -> {
+                    if (event.action == KeyEvent.ACTION_UP) showAddress(false)
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    showAddress(false)
+                    return true
+                }
+                else -> if (event.action == KeyEvent.ACTION_DOWN) showAddress(false)
+            }
+        }
         if (::infoPanel.isInitialized) {
             val open = infoPanel.visibility == View.VISIBLE
             // ☰ (ou la touche Info) ouvre et ferme les infos du flux ; Retour les ferme sans quitter la chaîne.
@@ -582,6 +653,7 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         /** Traitées au relâchement (☰, Info, Retour). */
+        private const val ADDRESS_MS = 60_000L
         private val KEYS_ON_RELEASE = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BACK)
         private const val PODCAST_STEP_MS = 30_000L
         private const val MAX_TIMESHIFT_BYTES = 2L * 1024 * 1024 * 1024

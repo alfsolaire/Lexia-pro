@@ -79,6 +79,10 @@ interface Strings {
     val guideNone: String
     val guideOkPreview: String
     val guideOkFull: String
+    val copyAddress: String
+    val addressCopied: String
+    val addressScan: String
+    val addressPrivate: String
     val organize: String
     val streamInfo: String
     val infoPicture: String
