@@ -32,4 +32,21 @@ class DogNameTest {
         assertEquals("Le jeu de Charlie & Loulou", DogName.of(Fr.charlieTitle, listOf("charlie", "loulou")))
         assertEquals(Fr.charlieLost, DogName.of(Fr.charlieLost, listOf("charlie")))
     }
+
+    @Test fun `le chien qui regarde part de sous l'ecran et y retourne`() {
+        assertEquals(1f, Regard.cache(0f), 0.001f)
+        assertEquals(0.55f, Regard.cache(1.2f), 0.001f)
+        assertEquals(0f, Regard.cache(4f), 0.001f)
+        assertEquals(0f, Regard.cache(Regard.DEPART), 0.001f)
+        assertEquals(1f, Regard.cache(9.5f), 0.001f)
+        assertEquals(0f, Regard.penche(7f), 0.001f)
+        assertEquals(0f, Regard.buee(5f), 0.001f)
+        assertEquals(null, Regard.langue(6f, 0))
+        assertEquals(1f, Regard.langue(7.4f, 0)!!, 0.001f)
+        assertEquals(null, Regard.langue(Regard.DEPART, 1))
+        assertEquals(0f, Regard.trace(6.8f, 0), 0.001f)
+        assertEquals(1f, Regard.trace(9f, 1), 0.001f)
+        assertEquals(0f, Regard.mouille(Regard.FIN), 0.001f)
+        assertEquals(0f, Regard.buee(Regard.FIN), 0.001f)
+    }
 }

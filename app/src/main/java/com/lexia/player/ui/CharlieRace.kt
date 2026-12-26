@@ -68,3 +68,40 @@ object DogName {
         else -> text
     }
 }
+
+/** Un chien monte du bas de l'écran et nous regarde à travers la télé. Que des calculs : [t] en secondes. */
+object Regard {
+    const val FIN = 11.8f
+    const val DEPART = 8.9f
+
+    private fun doux(t: Float, de: Float, a: Float): Float { val x = ((t - de) / (a - de)).coerceIn(0f, 1f); return x * x * (3 - 2 * x) }
+
+    /** Part du buste encore cachée sous le bord : d'abord le front et les yeux, puis toute la tête. */
+    fun cache(t: Float) = if (t < DEPART) 1f - 0.45f * doux(t, 0f, 0.7f) - 0.55f * doux(t, 1.7f, 2.3f) else doux(t, DEPART, 9.4f)
+
+    /** Il penche la tête d'un côté, puis de l'autre. */
+    fun penche(t: Float) = 9f * doux(t, 3.1f, 3.5f) - 17f * doux(t, 4.6f, 5.1f) + 8f * doux(t, 6.1f, 6.5f)
+
+    /** Il s'approche de la vitre. */
+    fun taille(t: Float) = 1f + 0.12f * doux(t, 6.1f, 6.7f)
+
+    /** La buée de son souffle reste un instant après son départ. */
+    fun buee(t: Float) = 0.38f * doux(t, 6.5f, 7f) * (1f - doux(t, 9f, 10.5f))
+
+    /** Début des deux coups de langue sur la vitre. */
+    val COUPS = floatArrayOf(6.9f, 7.8f)
+
+    /** Langue du coup [k] : 0 dans la bouche, 1 tout en haut ; nul quand elle est rentrée. */
+    fun langue(t: Float, k: Int): Float? {
+        val x = t - COUPS[k]
+        return if (x < 0f || x > 0.75f || t >= DEPART) null else if (x < 0.5f) doux(x, 0f, 0.5f) else 1f - doux(x, 0.5f, 0.75f)
+    }
+
+    /** Longueur de la trace mouillée laissée par le coup [k]. */
+    fun trace(t: Float, k: Int) = doux(t - COUPS[k], 0f, 0.5f)
+
+    /** Elle sèche après son départ. */
+    fun mouille(t: Float) = 1f - doux(t, 10f, 11.7f)
+
+    fun yeuxFermes(t: Float) = listOf(1.2f, 2.8f, 4.2f, 4.45f, 5.8f).any { t >= it && t < it + 0.14f } || COUPS.any { t >= it + 0.15f && t < it + 0.6f }
+}
