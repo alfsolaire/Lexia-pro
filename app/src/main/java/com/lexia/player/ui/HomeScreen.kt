@@ -140,7 +140,7 @@ fun HomeScreen(
                     // La patte : OK dessus explique le jeu de Charlie.
                     FocusCard(onClick = { showCharlie = true }) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painterResource(R.drawable.patte), contentDescription = S.charlieTitle, modifier = Modifier.size(28.dp))
+                            Image(painterResource(R.drawable.patte), contentDescription = DogName.of(S.charlieTitle, Charlie.pair), modifier = Modifier.size(28.dp))
                             if (Charlie.paws > 0) {
                                 Spacer(Modifier.width(8.dp))
                                 Text("${Charlie.paws}", color = Color(0xFFFFC83D), fontSize = 20.sp, fontWeight = FontWeight.Bold)

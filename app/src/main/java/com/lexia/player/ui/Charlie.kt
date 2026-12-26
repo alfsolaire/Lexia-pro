@@ -1,6 +1,8 @@
 package com.lexia.player.ui
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.provider.Settings
 import android.view.KeyEvent
@@ -68,8 +70,31 @@ object Charlie {
     internal var time by mutableFloatStateOf(0f)
     internal var message by mutableStateOf<String?>(null)
 
+    /** Qui court sur cette télé : "charlie", "loulou" (le cocker) ou "duo". Décidé par l'appli Maison ; Charlie partout ailleurs. */
+    var dog by mutableStateOf("charlie")
+        private set
+
+    /** Les chiens du passage en cours, le premier devant. */
+    internal var runners by mutableStateOf(listOf("charlie"))
+
+    /** Les chiens de cette télé, pour la page des règles. */
+    val pair get() = if (dog == "duo") listOf("charlie", "loulou") else listOf(dog)
+
+    internal fun steps(name: String) = if (name == "loulou") {
+        listOf(R.drawable.loulou_pas1, R.drawable.loulou_pas2, R.drawable.loulou_pas3, R.drawable.loulou_pas4)
+    } else {
+        listOf(R.drawable.charlie_pas1, R.drawable.charlie_pas2, R.drawable.charlie_pas3, R.drawable.charlie_pas4)
+    }
+
+    fun choose(context: Context, name: String?) {
+        init(context)
+        dog = name?.takeIf { it == "loulou" || it == "duo" } ?: "charlie"
+        sp.edit().putString("dog", dog).apply()
+    }
+
     fun init(context: Context) {
         sp = context.applicationContext.getSharedPreferences("lexia_charlie", Context.MODE_PRIVATE)
+        dog = sp.getString("dog", "charlie") ?: "charlie"
         enabled = sp.getBoolean("walks", true)
         paws = sp.getInt("paws", 0)
     }
@@ -93,6 +118,13 @@ object Charlie {
             message = S.charlieWon(won)
         }
         return true
+    }
+}
+
+/** L'appli Maison dit quel chien court sur cette télé. Rien d'autre n'est lu. */
+class DogReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "com.lexia.player.DOG") Charlie.choose(context, intent.getStringExtra("dog"))
     }
 }
 
@@ -134,13 +166,13 @@ fun CharlieLayer(allowed: Boolean) {
         val width = with(LocalDensity.current) { maxWidth.toPx() }
         if (race != null) {
             val frame = (Charlie.time * (if (race.seconds > 5f) 9 else 13)).toInt() % 4
-            Image(
-                painterResource(listOf(R.drawable.charlie_pas1, R.drawable.charlie_pas2, R.drawable.charlie_pas3, R.drawable.charlie_pas4)[frame]),
+            Charlie.runners.forEachIndexed { place, name -> Image(
+                painterResource(Charlie.steps(name)[(frame + 2 * place) % 4]),
                 contentDescription = null,
                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 6.dp).width(104.dp).height(90.dp)
                     // Sa truffe est à la position donnée par la course.
-                    .graphicsLayer { translationX = race.charlie(Charlie.time) * width - size.width },
-            )
+                    .graphicsLayer { translationX = race.charlie(Charlie.time) * width - size.width * (1f + 0.95f * place) },
+            ) }
             Canvas(
                 Modifier.align(Alignment.BottomStart).padding(bottom = 14.dp).size(width = 44.dp, height = 30.dp).graphicsLayer {
                     val t = Charlie.time
@@ -165,7 +197,7 @@ fun CharlieLayer(allowed: Boolean) {
                 }
             }
         }
-        val text = Charlie.message ?: race?.takeIf { Charlie.time < it.end }?.let { if (it.ball) S.charlieBall else S.charlieHint }
+        val text = Charlie.message ?: race?.takeIf { Charlie.time < it.end }?.let { if (it.ball) S.charlieBall else DogName.of(S.charlieHint, Charlie.runners) }
         if (text != null) {
             Text(
                 text, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
@@ -181,6 +213,7 @@ private suspend fun run() {
     val race = CharlieRace.draw(Random.nextDouble())
     Charlie.time = 0f
     Charlie.message = null
+    Charlie.runners = DogName.draw(Charlie.dog, Random.nextDouble())
     Charlie.race = race
     val start = withFrameNanos { it }
     while (Charlie.race === race && Charlie.time < race.end + CharlieRace.EXIT) {
@@ -189,6 +222,6 @@ private suspend fun run() {
     }
     if (Charlie.race === race) {
         Charlie.race = null
-        Charlie.message = if (race.ball) S.charlieBallGone else S.charlieLost
+        Charlie.message = if (race.ball) S.charlieBallGone else DogName.of(S.charlieLost, Charlie.runners.take(1))
     }
 }

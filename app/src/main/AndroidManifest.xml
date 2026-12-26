@@ -37,5 +37,9 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:screenOrientation="landscape" />
+        <!-- L'appli Maison choisit le chien du petit jeu (Charlie ou Loulou). -->
+        <receiver android:name=".ui.DogReceiver" android:exported="true">
+            <intent-filter><action android:name="com.lexia.player.DOG" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

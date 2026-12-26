@@ -47,3 +47,24 @@ data class CharlieRace(val ball: Boolean, val seconds: Float) {
         }
     }
 }
+
+/** Quel chien court, et son nom dans les textes. */
+object DogName {
+    private val names = Regex("Charli(ego|em|e)")
+
+    /** « duo » : une fois sur trois Charlie, une fois Loulou, une fois les deux, l'un ou l'autre devant. */
+    fun draw(dog: String, draw: Double): List<String> = when {
+        dog == "loulou" -> listOf("loulou")
+        dog != "duo" -> listOf("charlie")
+        draw < 1.0 / 3 -> listOf("charlie")
+        draw < 2.0 / 3 -> listOf("loulou")
+        draw < 5.0 / 6 -> listOf("charlie", "loulou")
+        else -> listOf("loulou", "charlie")
+    }
+
+    fun of(text: String, dogs: List<String>): String = when {
+        dogs.size > 1 -> names.replace(text) { it.value + " & Loulou" }
+        dogs.first() == "loulou" -> names.replace(text, "Loulou")
+        else -> text
+    }
+}

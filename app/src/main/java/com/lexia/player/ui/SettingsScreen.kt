@@ -54,8 +54,8 @@ fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
                 Session.provider = Session.build(config, prefs)
             })
         }
-        TvButton(S.charlieWalks(Charlie.enabled), { Charlie.toggle() })
-        Text(S.charlieRule, color = TextDim, fontSize = 15.sp)
+        TvButton(DogName.of(S.charlieWalks(Charlie.enabled), Charlie.pair.take(1)), { Charlie.toggle() })
+        Text(DogName.of(S.charlieRule, Charlie.pair.take(1)), color = TextDim, fontSize = 15.sp)
         Spacer(Modifier.weight(1f))
         Text(S.versionLabel(BuildConfig.VERSION_NAME), color = TextDim, fontSize = 13.sp)
     }
@@ -72,11 +72,13 @@ fun CharlieHelpScreen(onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(48.dp),
     ) {
-        Image(painterResource(R.drawable.charlie_pas1), contentDescription = null, modifier = Modifier.width(232.dp).height(200.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            for (d in Charlie.pair) Image(painterResource(Charlie.steps(d)[0]), contentDescription = null, modifier = Modifier.width(232.dp).height(200.dp))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(S.charlieTitle, color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text(S.charlieRule, color = TextMain, fontSize = 18.sp)
-            Text(S.charliePoints, color = TextMain, fontSize = 18.sp, lineHeight = 28.sp)
+            Text(DogName.of(S.charlieTitle, Charlie.pair), color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(DogName.of(S.charlieRule, Charlie.pair.take(1)), color = TextMain, fontSize = 18.sp)
+            Text(DogName.of(S.charliePoints, Charlie.pair.take(1)), color = TextMain, fontSize = 18.sp, lineHeight = 28.sp)
             Text(S.charlieScore(Charlie.paws), color = Color(0xFFFFC83D), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             TvButton(S.settingsClose, onClose, Modifier.focusRequester(focus))
         }
