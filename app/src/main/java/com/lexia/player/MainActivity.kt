@@ -19,6 +19,8 @@ import androidx.lifecycle.lifecycleScope
 import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
+import com.lexia.player.data.MaisonLink
+import com.lexia.player.data.MaisonRequest
 import com.lexia.player.data.Planner
 import com.lexia.player.data.Podcast
 import com.lexia.player.data.ContentType
@@ -35,7 +37,10 @@ import com.lexia.player.ui.BrowseScreen
 import com.lexia.player.ui.GuideScreen
 import com.lexia.player.ui.HomeScreen
 import com.lexia.player.ui.LexiaTheme
+import com.lexia.player.ui.Loading
 import com.lexia.player.ui.LoginScreen
+import com.lexia.player.i18n.S
+import kotlinx.coroutines.CancellationException
 import com.lexia.player.ui.Charlie
 import com.lexia.player.ui.CharlieLayer
 import com.lexia.player.ui.ParentalScreen
@@ -51,9 +56,11 @@ private sealed interface Screen {
     data class Login(val blank: Boolean) : Screen { override val key get() = "login-$blank" }
     data object Accounts : Screen { override val key = "accounts" }
     data object Home : Screen { override val key = "home" }
-    data class Browse(val type: ContentType) : Screen { override val key get() = "browse-$type" }
+    /** Chaîne choisie dans l'appli Maison : cherchée puis lancée. */
+    data class Opening(val channel: String) : Screen { override val key get() = "opening-$channel" }
+    data class Browse(val type: ContentType, val first: String = "") : Screen { override val key get() = "browse-$type" }
     data class Series(val series: Content) : Screen { override val key get() = "series-${series.id}" }
-    data object Guide : Screen { override val key = "guide" }
+    data class Guide(val plans: Boolean = false) : Screen { override val key = "guide" }
     data object ParentalCode : Screen { override val key = "parental" }
     data object Settings : Screen { override val key = "settings" }
     data object Podcasts : Screen { override val key = "podcasts" }
@@ -69,14 +76,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Chaîne lancée depuis Maison : à la fin de la lecture, on y retourne au lieu de montrer nos menus. */
+    private var backToMaison = false
+
     override fun onStart() {
         super.onStart()
         planBanner.start()
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        if (backToMaison) finish()
+    }
+
     override fun onStop() {
         super.onStop()
         planBanner.stop()
+        MaisonLink.refresh(this, force = true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,9 +102,11 @@ class MainActivity : ComponentActivity() {
         Parental.init(this)
         Charlie.init(this)
         Planner.init(this)
+        // Écran recréé par le système : la demande de Maison a déjà été suivie.
+        val request = if (savedInstanceState == null) MaisonRequest.of(intent) else null
         setContent {
             LexiaTheme {
-                App(prefs) { items, index ->
+                App(prefs, request, onChannel = { backToMaison = true }) { items, index ->
                     PreviewPlayer.stop()
                     PlayQueue.set(items, index)
                     PlayQueue.sensitive = Parental.unlocked
@@ -102,10 +120,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
+private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, onPlay: (List<Content>, Int) -> Unit) {
     val stack = remember {
         val start = when {
-            Session.restore(prefs) -> Screen.Home
+            Session.restore(prefs) -> when (request?.what) {
+                "channel" -> Screen.Opening(request.value)
+                "live" -> Screen.Browse(ContentType.LIVE)
+                "country" -> Screen.Browse(ContentType.LIVE, "country:" + request.value)
+                "guide", "plans" -> if (Licensing.ask(Feature.GUIDE)) Screen.Guide(request.what == "plans") else Screen.Home
+                else -> Screen.Home
+            }
             prefs.accounts().isNotEmpty() -> Screen.Accounts
             else -> Screen.Login(blank = false)
         }
@@ -122,8 +146,12 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
     }
 
     // Contenus de nouveau masqués : aucun écran déjà ouvert ne doit les montrer.
+    // Au démarrage rien n'a été montré : un écran demandé par Maison reste ouvert.
+    val wasUnlocked = remember { booleanArrayOf(false) }
     LaunchedEffect(Parental.unlocked) {
-        if (!Parental.unlocked && stack.any { it is Screen.Browse || it is Screen.Series || it is Screen.Guide }) reset(Screen.Home)
+        val relocked = wasUnlocked[0] && !Parental.unlocked
+        wasUnlocked[0] = Parental.unlocked
+        if (relocked && stack.any { it is Screen.Browse || it is Screen.Series || it is Screen.Guide }) reset(Screen.Home)
     }
     LaunchedEffect(Licensing.premium) { Licensing.announceTrialEnd() }
     // L'écran de l'offre se ferme toujours : l'appli reste utilisable gratuitement.
@@ -152,18 +180,26 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
                     onOpen = { stack.add(Screen.Browse(it)) },
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
-                    onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide) },
+                    onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide()) },
                     onSettings = { stack.add(Screen.Settings) },
                     onParental = { stack.add(Screen.ParentalCode) },
                     onPodcasts = { if (Licensing.ask(Feature.PODCASTS)) stack.add(Screen.Podcasts) },
                 )
+                is Screen.Opening -> {
+                    Loading(S.loadingTitle(S.liveTv))
+                    LaunchedEffect(current) {
+                        val found = try { MaisonLink.find(prefs, current.channel) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                        // Source en panne ou chaîne disparue : la liste s'ouvre et dit pourquoi.
+                        if (found == null) reset(Screen.Browse(ContentType.LIVE)) else { onChannel(); onPlay(found.first, found.second) }
+                    }
+                }
                 is Screen.Browse -> BrowseScreen(
-                    current.type, prefs, onPlay,
+                    current.type, prefs, onPlay, first = current.first,
                     onOpenSeries = { stack.add(Screen.Series(it)) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
                 )
                 is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
-                Screen.Guide -> GuideScreen(onPlay) { stack.add(Screen.Login(blank = false)) }
+                is Screen.Guide -> GuideScreen(onPlay, current.plans) { stack.add(Screen.Login(blank = false)) }
                 Screen.ParentalCode -> ParentalScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Settings -> SettingsScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }
@@ -172,7 +208,7 @@ private fun App(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit) {
         }
         // Charlie : dans les menus seulement, jamais là où une vidéo (même l'aperçu d'une chaîne) peut jouer.
         CharlieLayer(
-            allowed = current == Screen.Home || current == Screen.Guide || current == Screen.Accounts || current is Screen.Series ||
+            allowed = current == Screen.Home || current is Screen.Guide || current == Screen.Accounts || current is Screen.Series ||
                 (current is Screen.Browse && current.type != ContentType.LIVE),
         )
     }

@@ -96,13 +96,15 @@ fun BrowseScreen(
     onPlay: (List<Content>, Int) -> Unit,
     onOpenSeries: (Content) -> Unit,
     onEditSource: () -> Unit,
+    /** Catégorie ouverte au départ (demandée par Maison). */
+    first: String = "",
 ) {
     val provider = Session.provider ?: return
     var categories by remember { mutableStateOf<List<Category>?>(null) }
     var items by remember { mutableStateOf<List<Content>>(emptyList()) }
     var error by remember { mutableStateOf<ErrorInfo?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(ALL) }
+    var selected by rememberSaveable { mutableStateOf(first.ifEmpty { ALL }) }
     var query by rememberSaveable { mutableStateOf("") }
     var favorites by remember { mutableStateOf(prefs.favorites()) }
     var pinned by remember(type) { mutableStateOf(prefs.pinnedCategories(type)) }

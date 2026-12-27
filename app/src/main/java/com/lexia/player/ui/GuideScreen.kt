@@ -92,7 +92,7 @@ private class GuideLine(val channel: Content, val entries: List<EpgEntry>)
 
 /** Guide de toutes les chaînes : filtre par pays puis par catégorie, trois heures à l'écran. */
 @Composable
-fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) {
+fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, openPlans: Boolean = false, onEditSource: () -> Unit) {
     val provider = Session.provider ?: return
     var data by remember { mutableStateOf<GuideData?>(null) }
     var guide by remember { mutableStateOf<Map<String, List<EpgEntry>>?>(null) }
@@ -112,7 +112,7 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) 
     // OK une fois : petite image ; OK encore sur la même chaîne : grand écran.
     var preview by remember { mutableStateOf<Content?>(null) }
     var planning by remember { mutableStateOf<Pair<Int, EpgEntry>?>(null) }
-    var showPlans by remember { mutableStateOf(false) }
+    var showPlans by rememberSaveable { mutableStateOf(openPlans) }
     val context = LocalContext.current
     val firstFocus = remember { FocusRequester() }
 

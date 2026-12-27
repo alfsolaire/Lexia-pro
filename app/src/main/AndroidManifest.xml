@@ -38,6 +38,11 @@
             android:exported="false"
             android:screenOrientation="landscape" />
         <!-- L'appli Maison choisit le chien du petit jeu (Charlie ou Loulou). -->
+        <!-- Onglet « Télé » de Maison : noms, logos et programmes des chaînes favorites. Lecture seule, réponse à Maison seulement (signature vérifiée). -->
+        <provider
+            android:name=".data.MaisonProvider"
+            android:authorities="${applicationId}.maison"
+            android:exported="true" />
         <receiver android:name=".ui.DogReceiver" android:exported="true">
             <intent-filter><action android:name="com.lexia.player.DOG" /></intent-filter>
         </receiver>
