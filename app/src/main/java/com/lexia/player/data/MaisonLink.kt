@@ -117,7 +117,7 @@ object MaisonLink {
                     return@launch
                 }
                 val provider = Session.provider ?: return@launch
-                val chosen = choose(provider.items(ContentType.LIVE), prefs.favorites(), prefs.recents(ContentType.LIVE))
+                val chosen = choose((provider as? ParentalProvider)?.safeItems(ContentType.LIVE) ?: provider.items(ContentType.LIVE), prefs.favorites(), prefs.recents(ContentType.LIVE))
                 val secrets = listOf(account.config.username, account.config.password)
                 val now = System.currentTimeMillis()
                 val rows = chosen.map { (c, favorite) ->

@@ -84,7 +84,7 @@ fun MosaicScreen(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit, onEditSourc
     var plan by remember { mutableStateOf<MosaicPlan?>(null) }
     var watching by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(provider, reload, Parental.unlocked) {
+    LaunchedEffect(provider, reload, Parental.hiding) {
         error = null
         try {
             val items = provider.items(ContentType.LIVE)

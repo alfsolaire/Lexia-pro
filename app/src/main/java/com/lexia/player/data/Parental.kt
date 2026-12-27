@@ -40,6 +40,9 @@ object AdultRules {
         return key in locked || (key !in allowed && isAdult(category.name))
     }
 
+    /** Sans code créé, rien n'est caché (1.19.1). Avec un code : caché tant qu'il n'est pas saisi. */
+    fun hides(hasPin: Boolean, unlocked: Boolean): Boolean = hasPin && !unlocked
+
     /** Pour les films et séries, seul le fournisseur ou la catégorie compte : un titre ne prouve rien (« xXx »). */
     fun itemHidden(item: Content, hiddenCategories: Set<String>, allowed: Set<String>): Boolean =
         item.categoryId in hiddenCategories ||
@@ -50,8 +53,8 @@ object AdultRules {
 }
 
 /**
- * Code 18+ : les contenus pour adultes sont masqués partout tant que le code n'a pas été saisi,
- * et de nouveau dès que l'application est quittée. Gratuit pour tous.
+ * Code 18+ : sans code, tout est affiché. Dès qu'un code est créé, les contenus pour adultes sont masqués partout tant qu'il n'a pas
+ * été saisi, et de nouveau dès que l'application est quittée. Gratuit pour tous.
  */
 object Parental {
     const val PIN_LENGTH = 4
@@ -66,6 +69,7 @@ object Parental {
         if (::sp.isInitialized) return
         val app = context.applicationContext as Application
         sp = app.getSharedPreferences("lexia_parental", Context.MODE_PRIVATE)
+        hasPin = sp.contains("hash")
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { started++ }
             override fun onActivityStopped(activity: Activity) {
@@ -80,7 +84,12 @@ object Parental {
         })
     }
 
-    val hasPin: Boolean get() = sp.contains("hash")
+    /** Un code a été créé. */
+    var hasPin by mutableStateOf(false)
+        private set
+
+    /** Les contenus 18+ sont cachés en ce moment. */
+    val hiding: Boolean get() = AdultRules.hides(hasPin, unlocked)
 
     fun lock() { unlocked = false }
 
@@ -92,7 +101,16 @@ object Parental {
         if (hasPin && !unlocked) return
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         sp.edit().putString("salt", salt).putString("hash", hash(pin, salt)).remove("fails").remove("until").apply()
-        unlocked = true
+        unlocked = true // avant hasPin : rien ne se cache un instant
+        hasPin = true
+    }
+
+    /** Plus de code : tout est affiché. Seulement une fois le code saisi. */
+    fun removePin() {
+        if (!unlocked) return
+        sp.edit().remove("salt").remove("hash").remove("fails").remove("until").apply()
+        hasPin = false
+        unlocked = false
     }
 
     /** Temps d'attente restant après trop de codes faux. */
@@ -151,7 +169,7 @@ class ParentalProvider(private val inner: IptvProvider, private val accountId: (
     // Hors de l'écran (1.15.2) : lire 14 000 noms bloquait la télé plusieurs secondes, et la Fire TV fermait l'appli.
     override suspend fun categories(type: ContentType): List<Category> = withContext(Dispatchers.Default) {
         val all = allCategories(type)
-        if (Parental.unlocked) return@withContext all
+        if (!Parental.hiding) return@withContext all
         val hidden = hiddenIds(type)
         // Une catégorie dont tout le contenu est masqué disparaît aussi.
         val before = inner.items(type).mapTo(HashSet()) { it.categoryId }
@@ -164,8 +182,12 @@ class ParentalProvider(private val inner: IptvProvider, private val accountId: (
     private val sorted = java.util.concurrent.ConcurrentHashMap<ContentType, Sorted>()
 
     override suspend fun items(type: ContentType): List<Content> = withContext(Dispatchers.Default) {
+        if (Parental.hiding) safeItems(type) else inner.items(type)
+    }
+
+    /** Sans aucun contenu 18+, code ou pas : ce qui est montré à une autre appli (Maison). */
+    suspend fun safeItems(type: ContentType): List<Content> = withContext(Dispatchers.Default) {
         val all = inner.items(type)
-        if (Parental.unlocked) return@withContext all
         val hidden = hiddenIds(type)
         val allowed = Parental.allowed(accountId())
         sorted[type]?.let { if (it.all === all && it.hidden == hidden && it.allowed == allowed) return@withContext it.shown }

@@ -151,7 +151,7 @@ fun BrowseScreen(
         }
     }
 
-    LaunchedEffect(provider, type, reloadKey, Parental.unlocked) {
+    LaunchedEffect(provider, type, reloadKey, Parental.hiding) {
         error = null
         categories = null
         try {

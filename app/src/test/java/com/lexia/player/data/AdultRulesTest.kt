@@ -36,6 +36,12 @@ class AdultRulesTest {
         assertTrue(AdultRules.itemHidden(c("Film", "9", ContentType.MOVIE, adult = true), emptySet(), emptySet()))
     }
 
+    @Test fun cache_seulement_avec_un_code() {
+        assertFalse(AdultRules.hides(hasPin = false, unlocked = false))
+        assertTrue(AdultRules.hides(hasPin = true, unlocked = false))
+        assertFalse(AdultRules.hides(hasPin = true, unlocked = true))
+    }
+
     @Test fun attente() {
         assertEquals(listOf(0L, 0L, 60_000L, 120_000L, 240_000L, 480_000L, 900_000L, 900_000L),
             listOf(1, 4, 5, 6, 7, 8, 9, 40).map { AdultRules.waitMs(it) })

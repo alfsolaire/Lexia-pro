@@ -123,7 +123,7 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, openPlans: Boolean = false
             now = System.currentTimeMillis()
         }
     }
-    LaunchedEffect(provider, reload, Parental.unlocked) {
+    LaunchedEffect(provider, reload, Parental.hiding) {
         error = null
         guideFailed = false
         try {

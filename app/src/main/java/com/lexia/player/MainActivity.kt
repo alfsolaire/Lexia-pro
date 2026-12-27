@@ -151,10 +151,10 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
 
     // Contenus de nouveau masqués : aucun écran déjà ouvert ne doit les montrer.
     // Au démarrage rien n'a été montré : un écran demandé par Maison reste ouvert.
-    val wasUnlocked = remember { booleanArrayOf(false) }
-    LaunchedEffect(Parental.unlocked) {
-        val relocked = wasUnlocked[0] && !Parental.unlocked
-        wasUnlocked[0] = Parental.unlocked
+    val wasShown = remember { booleanArrayOf(false) }
+    LaunchedEffect(Parental.hiding) {
+        val relocked = wasShown[0] && Parental.hiding
+        wasShown[0] = !Parental.hiding
         if (relocked && stack.any { it is Screen.Browse || it is Screen.Series || it is Screen.Guide || it is Screen.Mosaic }) reset(Screen.Home)
     }
     LaunchedEffect(Licensing.premium) { Licensing.announceTrialEnd() }

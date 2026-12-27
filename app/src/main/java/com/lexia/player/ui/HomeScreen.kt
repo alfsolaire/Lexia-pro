@@ -247,7 +247,7 @@ fun HomeScreen(
                 rebuild()
             })
             TvButton(S.accounts, onAccounts)
-            TvButton(if (Parental.unlocked) "🔓 18+" else "🔒 18+", onParental)
+            TvButton(if (!Parental.hiding) "🔓 18+" else "🔒 18+", onParental)
             TvButton("⚙ " + S.settingsTitle, onSettings)
             Spacer(Modifier.weight(1f))
             Text(

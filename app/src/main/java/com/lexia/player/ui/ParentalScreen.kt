@@ -196,6 +196,11 @@ private fun ParentalSettings(prefs: Prefs, onChange: () -> Unit, onClose: () -> 
             })
             Spacer(Modifier.height(14.dp))
             TvButton(S.parentalChange, onChange)
+            Spacer(Modifier.height(14.dp))
+            TvButton(S.parentalRemove, {
+                Parental.removePin()
+                onClose()
+            })
         }
         Spacer(Modifier.width(40.dp))
         Column(Modifier.weight(1.1f).fillMaxHeight()) {

@@ -150,6 +150,7 @@ interface Strings {
     val parentalContinue: String
     val parentalHideNow: String
     val parentalChange: String
+    val parentalRemove: String
     val parentalCategories: String
     fun parentalWait(time: String): String
     val charlieHint: String
