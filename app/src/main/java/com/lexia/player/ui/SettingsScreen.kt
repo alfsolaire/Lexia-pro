@@ -39,13 +39,14 @@ import com.lexia.player.i18n.S
 fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
     val config = remember { prefs.load() }
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
+    var rewindSubtitles by remember { mutableStateOf(prefs.rewindSubtitles) }
+    var sharing by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     Column(
-        Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("⚙ " + S.settingsTitle, color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
         TvButton(S.settingsClose, onClose, Modifier.focusRequester(focus))
         if (config?.mode == LoginConfig.MODE_XTREAM) {
             TvButton(S.liveFormat(if (liveFormat == "m3u8") "HLS (m3u8)" else "MPEG-TS"), {
@@ -54,12 +55,19 @@ fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
                 Session.provider = Session.build(config, prefs)
             })
         }
+        TvButton(S.rewindSubtitles(rewindSubtitles), {
+            rewindSubtitles = !rewindSubtitles
+            prefs.rewindSubtitles = rewindSubtitles
+        })
         TvButton(DogName.of(S.charlieWalks(Charlie.enabled), Charlie.pair.take(1)), { Charlie.toggle() })
         Text(DogName.of(S.charlieRule, Charlie.pair.take(1)), color = TextDim, fontSize = 15.sp)
+        // Pas de page de boutique pour la version installée directement.
+        if (BuildConfig.STORE_URL.isNotEmpty()) TvButton(S.shareApp, { sharing = true })
         Spacer(Modifier.weight(1f))
         Text(S.versionLabel(BuildConfig.VERSION_NAME), color = TextDim, fontSize = 13.sp)
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    if (sharing) ShareDialog { sharing = false }
 }
 
 /** La règle du jeu de Charlie, ouverte par la patte de l'accueil. */

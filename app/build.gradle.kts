@@ -11,8 +11,8 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 37
-        versionName = "1.17.2"
+        versionCode = 38
+        versionName = "1.17.3"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).
@@ -23,10 +23,12 @@ android {
         create("direct") {
             dimension = "store"
             applicationId = "com.lexia.player"
+            buildConfigField("String", "STORE_URL", "\"\"")
         }
         create("amazon") {
             dimension = "store"
             applicationId = "com.alftv.pro"
+            buildConfigField("String", "STORE_URL", "\"https://www.amazon.com/gp/mas/dl/android?p=com.alftv.pro\"")
         }
         // Version « play » : Google Play Store (Android TV / Google TV), essai gratuit puis Google Play Billing.
         // Google Play Billing 8 demande Android 6 (API 23) ; Google Play exige une cible récente (API 35).
@@ -35,6 +37,7 @@ android {
             applicationId = "com.alftv.pro"
             minSdk = 23
             targetSdk = 35
+            buildConfigField("String", "STORE_URL", "\"https://play.google.com/store/apps/details?id=com.alftv.pro\"")
         }
     }
 

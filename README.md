@@ -20,6 +20,8 @@ Application Android TV / Fire TV (Kotlin, Jetpack Compose, Media3 ExoPlayer) dan
 - **Classement des catégories** : tri A → Z ou ordre du serveur, et ☰ sur une catégorie pour l'épingler en haut.
 - **Connexion par QR code** : l'écran de connexion affiche un QR code ; le téléphone (même Wi-Fi) ouvre une page servie par la Fire TV et y envoie l'abonnement.
 - **Films et séries** : ◀ / ⏪ recule de 10 s, ▶ / ⏩ avance de 10 s.
+- **Sous-titres après un petit retour en arrière** (1.17.3) : reculer de 10 à 30 s dans un film ou un épisode affiche les sous-titres du flux dans la langue écoutée pendant 3 minutes, puis revient à l'état d'avant ; réglable dans ⚙ Réglages, rien ne change si des sous-titres sont déjà affichés.
+- **Envoyer à un proche** (1.17.3) : dans ⚙ Réglages, QR code vers la page de l'appli (versions Amazon et Google Play).
 - **Pause du direct** (touche ⏯) : la chaîne est enregistrée sur l'appareil pendant la pause (jusqu'à 2 Go) puis relue en différé ; ⏩ ou ▲/▼ pour revenir au direct.
 - **8 langues** : français, anglais, espagnol, italien, allemand, portugais, polonais et arabe (affichage de droite à gauche), selon la langue de la Fire TV. Textes centralisés dans `app/src/main/java/com/lexia/player/i18n/`.
 - **Mises à jour automatiques** (version Downloader uniquement) : l'appli lit `version.json` dans la release « latest » et propose « Mettre à jour » ; Android demande une confirmation. Nécessite une clé de signature fixe (secrets GitHub).

@@ -158,6 +158,10 @@ interface Strings {
     val charlieBallGone: String
     val settingsTitle: String
     val settingsClose: String
+    fun rewindSubtitles(on: Boolean): String
+    val rewindSubtitlesShown: String
+    val shareApp: String
+    val shareScan: String
     fun charlieWalks(on: Boolean): String
     val charlieRule: String
     val charlieTitle: String

@@ -117,6 +117,11 @@ class Prefs(context: Context) {
         get() = sp.getString("live_format", "ts") ?: "ts"
         set(value) = sp.edit().putString("live_format", value).apply()
 
+    /** Sous-titres pendant 3 minutes après un petit retour en arrière (films et épisodes). */
+    var rewindSubtitles: Boolean
+        get() = sp.getBoolean("rewind_subtitles", true)
+        set(value) = sp.edit().putBoolean("rewind_subtitles", value).apply()
+
     // ---------- Favoris et historique (par compte) ----------
 
     fun favorites(): Set<String> = sp.getStringSet("fav:$accountId", emptySet())?.toSet() ?: emptySet()

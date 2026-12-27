@@ -79,6 +79,7 @@ class PlayerActivity : ComponentActivity() {
     }
     private var lastLiveRetry = 0L
     private var recorder: LiveRecorder? = null
+    private var rewindSubtitles: RewindSubtitles? = null
     private var inTimeshift = false
     private var timeshiftDelayMs = 0L
     private val startRecorder = Runnable { recorder?.start() }
@@ -286,6 +287,11 @@ class PlayerActivity : ComponentActivity() {
                 if (ChannelProblem.noReadableVideo(tracks)) showProblem(ChannelProblem.FORMAT, "VIDEO_FORMAT")
             }
 
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason != Player.DISCONTINUITY_REASON_SEEK || isLive || isPodcast || old.mediaItemIndex != new.mediaItemIndex) return
+                if (rewindSubtitles?.onSeek(old.positionMs, new.positionMs) == true) showOverlay("💬  " + S.rewindSubtitlesShown, 2500)
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (isLive) handleLivePause(playWhenReady)
             }
@@ -316,6 +322,7 @@ class PlayerActivity : ComponentActivity() {
         })
         exo.playWhenReady = true
         player = exo
+        rewindSubtitles = RewindSubtitles(exo) { prefs.rewindSubtitles }
         playerView.player = exo
         playerView.requestFocus()
         play(PlayQueue.index)
@@ -331,6 +338,8 @@ class PlayerActivity : ComponentActivity() {
         if (::infoPanel.isInitialized) showInfo(false)
         if (::addressPanel.isInitialized) showAddress(false)
         cancelSlowCheck()
+        rewindSubtitles?.stop()
+        rewindSubtitles = null
         player?.release()
         player = null
         if (::playerView.isInitialized) playerView.player = null
@@ -344,6 +353,7 @@ class PlayerActivity : ComponentActivity() {
         val item = items[i]
         val url = item.url ?: return
         stopTimeshift()
+        rewindSubtitles?.stop()
         saveProgress()
         current = item
         streamInfo.reset()
@@ -521,7 +531,8 @@ class PlayerActivity : ComponentActivity() {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
                         p.seekBack()
-                        showOverlay("⏪  −10 s   (${formatTime(p.currentPosition)})", 1500)
+                        val subtitles = if (rewindSubtitles?.active == true) "\n💬  " + S.rewindSubtitlesShown else ""
+                        showOverlay("⏪  −10 s   (${formatTime(p.currentPosition)})$subtitles", if (subtitles.isEmpty()) 1500 else 2500)
                         return true
                     }
                     KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
