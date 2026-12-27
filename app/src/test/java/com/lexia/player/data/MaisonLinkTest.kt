@@ -26,6 +26,13 @@ class MaisonLinkTest {
         assertNull(MaisonLink.safeLogo(null, s))
     }
 
+    @Test fun `etat de la liste`() {
+        assertEquals("none", MaisonLink.state(false, true, true))
+        assertEquals("error", MaisonLink.state(true, true, true))
+        assertEquals("ok", MaisonLink.state(true, true, false))
+        assertEquals("wait", MaisonLink.state(true, false, false))
+    }
+
     @Test fun `favoris puis recentes sans doublon`() {
         val items = listOf("a", "b", "c", "d").map { live(it) }
         val l = MaisonLink.choose(items, setOf(key("c"), key("a")), listOf(key("d"), key("c"), key("disparue")))

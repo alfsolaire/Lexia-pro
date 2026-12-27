@@ -87,6 +87,17 @@ object MaisonLink {
 
     private fun store(context: Context) = context.getSharedPreferences("lexia_maison", Context.MODE_PRIVATE)
     fun snapshot(context: Context): String? = store(context).getString("rows", null)
+    /** Où en est la liste : none (aucun compte), wait (en préparation), error (source injoignable), ok. */
+    fun state(account: Boolean, ready: Boolean, failed: Boolean): String = when {
+        !account -> "none"
+        failed -> "error"
+        ready -> "ok"
+        else -> "wait"
+    }
+
+    fun state(context: Context): String =
+        state(Prefs(context).loggedIn, snapshot(context) != null, store(context).getBoolean("failed", false))
+
     fun uri(context: Context): Uri = Uri.parse("content://${context.packageName}.maison/channels")
 
     /** Prépare la liste pour Maison, en arrière-plan. Rien n'est noté pendant que les contenus 18+ sont affichés. */
@@ -115,12 +126,14 @@ object MaisonLink {
                     Row(opaque(account.id, favoriteKey(c)), c.name, safeLogo(c.logo, secrets), favorite, entries)
                 }
                 if (Parental.unlocked) return@launch
-                store(app).edit().putString("rows", encode(rows).toString()).putLong("at", now).apply()
+                store(app).edit().putString("rows", encode(rows).toString()).remove("failed").putLong("at", now).apply()
                 app.contentResolver.notifyChange(uri(app), null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Source injoignable : l'ancienne liste reste valable.
+                // Source injoignable : l'ancienne liste reste valable, Maison le dit.
+                store(app).edit().putBoolean("failed", true).apply()
+                app.contentResolver.notifyChange(uri(app), null)
             } finally {
                 busy.set(false)
             }
@@ -155,7 +168,7 @@ class MaisonProvider : ContentProvider() {
         if (!MaisonLink.trusted(c, callingPackage)) return null
         Parental.init(c)
         MaisonLink.refresh(c)
-        return MatrixCursor(arrayOf("rows")).apply { addRow(arrayOf(MaisonLink.snapshot(c) ?: "[]")) }
+        return MatrixCursor(arrayOf("rows", "state")).apply { addRow(arrayOf(MaisonLink.snapshot(c) ?: "[]", MaisonLink.state(c))) }
     }
 
     override fun getType(uri: Uri): String? = null
