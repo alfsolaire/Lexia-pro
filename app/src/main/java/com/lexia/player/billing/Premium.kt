@@ -5,9 +5,9 @@ import org.json.JSONObject
 /**
  * Options de l'appli. Les chaînes, films, séries, la recherche et le programme sont toujours gratuits.
  * La console de Loyer Malin choisit lesquelles de ces options demandent Premium.
+ * La mosaïque (« multi_ecran ») n'y est pas : elle est gratuite pour toujours, quoi que dise la console.
  */
-enum class Feature(val id: String, /** false : pas encore dans l'appli, jamais annoncée. */ val ready: Boolean = true) {
-    MULTI_SCREEN("multi_ecran", ready = false),
+enum class Feature(val id: String) {
     LIVE_PAUSE("pause_direct"),
     ACCOUNTS("comptes"),
     FAVORITES("favoris"),

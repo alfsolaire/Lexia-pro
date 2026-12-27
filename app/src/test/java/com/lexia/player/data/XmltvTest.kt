@@ -49,6 +49,51 @@ class XmltvTest {
         assertNull(Xmltv.parseTime(null))
     }
 
+    private fun titles(xml: String, charset: java.nio.charset.Charset = Charsets.UTF_8) =
+        Xmltv.parse(xml.toByteArray(charset).inputStream(), setOf("a&b"), now)["a&b"].orEmpty().map { it.title to it.description }
+
+    private val slot = "start='20261224193000 +0000' stop=\"20261224210000 +0000\""
+
+    @Test fun ecritures_xml_possibles() {
+        // Commentaire, sous-titre avant le titre, texte brut, balise fermée d'avance.
+        val first = """<tv><!-- <programme $slot channel="A&amp;B"><title>Commentaire</title></programme> -->
+            <programme channel="A&amp;B" $slot><sub-title>Pas lui</sub-title><title lang="fr"><![CDATA[Tom & <Jerry>]]></title><desc/></programme></tv>"""
+        assertEquals(listOf("Tom & <Jerry>" to null), titles(first))
+        // Apostrophes, entités, retour à la ligne dans la balise, titre en deux langues.
+        val second = """<tv><programme $slot channel='A&#38;B'
+              ><title>L&apos;&#xE9;t&#233; &inconnu; &amp;lt;</title><title>Autre langue</title><desc>  Un  </desc></programme></tv>"""
+        assertEquals(listOf("L'été &inconnu; &lt;" to "Un"), titles(second))
+    }
+
+    @Test fun autre_encodage() {
+        val xml = """<?xml version="1.0" encoding="ISO-8859-1"?><tv><programme $slot channel="A&amp;B"><title>Été</title></programme></tv>"""
+        assertEquals("Été", titles(xml, Charsets.ISO_8859_1).single().first)
+    }
+
+    @Test fun fichier_coupe_ou_qui_n_est_pas_un_guide() {
+        val ok = """<tv><programme $slot channel="A&amp;B"><title>Bon</title></programme>"""
+        assertEquals("Bon", titles("$ok<programme $slot channel=\"A&amp;B\"><title>Coup").single().first)
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { titles("<html><body>Erreur</body></html>") }
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { titles("") }
+    }
+
+    /** Les balises tombent à cheval sur deux lectures de 64 Ko. */
+    @Test fun gros_fichier() {
+        val xml = buildString {
+            append("<tv>")
+            for (i in 0 until 3_000) append("""<programme $slot channel="autre$i"><title>T$i</title><desc>${"x".repeat(i % 97)}</desc></programme>""")
+            append("</tv>")
+        }
+        val all = Xmltv.parse(xml.byteInputStream(), (0 until 3_000 step 2).mapTo(HashSet()) { "autre$it" }, now)
+        assertEquals(1_500, all.size)
+        for (i in 0 until 3_000 step 2) assertEquals("T$i" to "x".repeat(i % 97).ifEmpty { null }, all["autre$i"]!!.single().let { it.title to it.description })
+    }
+
+    @Test fun annees_bissextiles() {
+        for ((text, iso) in listOf("20240229120000 +0000" to "2024-02-29T12:00:00Z", "20270301003000 +0100" to "2027-02-28T23:30:00Z", "20000101000000 Z" to "2000-01-01T00:00:00Z"))
+            assertEquals(java.time.Instant.parse(iso).toEpochMilli(), Xmltv.parseTime(text))
+    }
+
     @Test fun adresses_du_guide() {
         assertEquals(
             listOf("https://a.fr/g.xml.gz", "http://b.fr/g.xml"),

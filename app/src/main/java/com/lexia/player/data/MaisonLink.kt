@@ -107,6 +107,7 @@ object MaisonLink {
         val age = System.currentTimeMillis() - store(app).getLong("at", 0)
         if (!force && age in 0 until STALE_MS) return
         if (!busy.compareAndSet(false, true)) return
+        GuideCache.init(app)
         scope.launch {
             try {
                 val prefs = Prefs(app)

@@ -31,6 +31,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -94,6 +95,8 @@ class PlayerActivity : ComponentActivity() {
         }
     }
     private lateinit var addressPanel: LinearLayout
+    private var subtitleButton: View? = null
+    private val subtitleMenu by lazy { SubtitleMenu(this, ::pickSubtitles) }
     private val hideAddress = Runnable { showAddress(false) }
     private val infoTick = object : Runnable {
         override fun run() {
@@ -165,6 +168,8 @@ class PlayerActivity : ComponentActivity() {
         // Ajoutés à gauche de la barre : ⓘ d'abord, puis ⧉ à sa droite.
         addBarButton("⧉", S.copyAddress, 0) { showAddress(true) }
         addBarButton("ⓘ", S.streamInfo, 0) { showInfo(infoPanel.visibility != View.VISIBLE) }
+        // Visible seulement si la vidéo a des sous-titres (voir onTracksChanged).
+        subtitleButton = addBarButton("💬", S.subtitles, 0) { showSubtitles() }?.apply { visibility = View.GONE }
         val root = FrameLayout(this)
         root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(
@@ -181,12 +186,17 @@ class PlayerActivity : ComponentActivity() {
             addressPanel,
             FrameLayout.LayoutParams((420 * resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
         )
+        root.addView(
+            subtitleMenu.view,
+            FrameLayout.LayoutParams((340 * resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.END)
+                .apply { setMargins(0, 48, 56, 48) },
+        )
         setContentView(root)
     }
 
     /** Bouton dans la barre de lecture, à côté de ⚙ (au doigt ou à la télécommande). */
-    private fun addBarButton(symbol: String, label: String, at: Int, action: () -> Unit) {
-        val bar = playerView.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls) ?: return
+    private fun addBarButton(symbol: String, label: String, at: Int, action: () -> Unit): View? {
+        val bar = playerView.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls) ?: return null
         val size = (48 * resources.displayMetrics.density).toInt()
         val button = TextView(this).apply {
             text = symbol
@@ -203,6 +213,32 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         bar.addView(button, at, LinearLayout.LayoutParams(size, size))
+        return button
+    }
+
+    private fun subtitleChoices(): List<TrackInfo> =
+        player?.let { SubtitleTracks.choices(it.trackInfos(C.TRACK_TYPE_TEXT)) }.orEmpty()
+
+    private fun showSubtitles() {
+        val tracks = subtitleChoices()
+        if (tracks.isNotEmpty()) subtitleMenu.show(tracks)
+    }
+
+    /**
+     * Choix à la main ([track] null : sans sous-titres). Il l'emporte sur l'affichage automatique après un retour en arrière,
+     * jusqu'à la sortie du lecteur ; l'épisode suivant garde la langue choisie.
+     */
+    private fun pickSubtitles(track: TrackInfo?, name: String) {
+        val p = player ?: return
+        rewindSubtitles?.forget()
+        val choice = p.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, track == null).setPreferredTextLanguage(track?.language)
+        if (track != null) {
+            val group = p.currentTracks.groups.getOrNull(track.group)?.mediaTrackGroup ?: return
+            choice.addOverride(TrackSelectionOverride(group, track.index))
+        }
+        p.trackSelectionParameters = choice.build()
+        showOverlay("💬  $name", 2000)
     }
 
     /**
@@ -284,6 +320,10 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
+                val subtitles = subtitleChoices().isNotEmpty()
+                subtitleButton?.visibility = if (subtitles) View.VISIBLE else View.GONE
+                // Les pistes ont changé : une liste ouverte désignerait les anciennes.
+                if (!subtitles) subtitleMenu.hide()
                 if (ChannelProblem.noReadableVideo(tracks)) showProblem(ChannelProblem.FORMAT, "VIDEO_FORMAT")
             }
 
@@ -337,6 +377,7 @@ class PlayerActivity : ComponentActivity() {
         handler.removeCallbacks(hideOverlay)
         if (::infoPanel.isInitialized) showInfo(false)
         if (::addressPanel.isInitialized) showAddress(false)
+        if (::playerView.isInitialized) subtitleMenu.hide()
         cancelSlowCheck()
         rewindSubtitles?.stop()
         rewindSubtitles = null
@@ -354,6 +395,9 @@ class PlayerActivity : ComponentActivity() {
         val url = item.url ?: return
         stopTimeshift()
         rewindSubtitles?.stop()
+        subtitleMenu.hide()
+        // La piste choisie appartient à la vidéo précédente ; la langue choisie, elle, reste.
+        player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT).build() }
         saveProgress()
         current = item
         streamInfo.reset()
@@ -471,6 +515,14 @@ class PlayerActivity : ComponentActivity() {
                     return true
                 }
                 else -> if (event.action == KeyEvent.ACTION_DOWN) showAddress(false)
+            }
+        }
+        if (::playerView.isInitialized) {
+            if (subtitleMenu.onKey(event)) return true
+            // Touche « sous-titres » de certaines télécommandes.
+            if (event.keyCode == KeyEvent.KEYCODE_CAPTIONS && subtitleChoices().isNotEmpty()) {
+                if (event.action == KeyEvent.ACTION_UP) showSubtitles()
+                return true
             }
         }
         if (::infoPanel.isInitialized) {
@@ -678,7 +730,7 @@ class PlayerActivity : ComponentActivity() {
     companion object {
         /** Traitées au relâchement (☰, Info, Retour). */
         private const val ADDRESS_MS = 60_000L
-        private val KEYS_ON_RELEASE = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BACK)
+        private val KEYS_ON_RELEASE = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_CAPTIONS)
         private const val PODCAST_STEP_MS = 30_000L
         private const val MAX_TIMESHIFT_BYTES = 2L * 1024 * 1024 * 1024
         private const val SAVE_INTERVAL_MS = 15_000L

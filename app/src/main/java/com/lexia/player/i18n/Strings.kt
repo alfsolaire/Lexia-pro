@@ -168,6 +168,24 @@ interface Strings {
     val charliePoints: String
     fun charlieScore(n: Int): String
     fun charlieWon(n: Int): String
+    val mosaic: String
+    val mosaicIntro: String
+    val mosaicConnections: String
+    fun mosaicMax(n: Int): String
+    fun mosaicImages(n: Int): String
+    val mosaicHint: String
+    val mosaicPick: String
+    val mosaicChoose: String
+    val mosaicClear: String
+    val mosaicLimit: String
+    val mosaicLimitAction: String
+    val mosaicDevice: String
+    val mosaicDeviceAction: String
+    val mosaicRetry: String
+    val subtitles: String
+    val subtitlesOff: String
+    val subtitlesForced: String
+    val subtitlesSdh: String
     val premiumTitle: String
     val tvGuide: String
     val otherCountries: String

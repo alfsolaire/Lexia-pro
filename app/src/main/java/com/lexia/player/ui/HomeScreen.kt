@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.AccountInfo
 import com.lexia.player.data.ContentType
+import com.lexia.player.data.GuideCache
 import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
@@ -55,6 +56,7 @@ fun HomeScreen(
     onAccounts: () -> Unit,
     onEditSource: () -> Unit,
     onGuide: () -> Unit,
+    onMosaic: () -> Unit,
     onPodcasts: () -> Unit,
     onParental: () -> Unit,
     onSettings: () -> Unit,
@@ -225,7 +227,7 @@ fun HomeScreen(
             LaunchedEffect(info) { runCatching { retryFocus.requestFocus() } }
             Spacer(Modifier.height(20.dp))
         }
-        val tileHeight = if (sourceError != null) 120.dp else 230.dp
+        val tileHeight = if (sourceError != null) 120.dp else 176.dp
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
             HomeTile(S.liveTv, "📺", Modifier.weight(1f).height(tileHeight).focusRequester(firstFocus)) { onOpen(ContentType.LIVE) }
             HomeTile(S.tvGuide, "📅", Modifier.weight(1f).height(tileHeight)) { onGuide() }
@@ -234,9 +236,16 @@ fun HomeScreen(
             HomeTile(S.podcasts, "🎙", Modifier.weight(1f).height(tileHeight)) { onPodcasts() }
             if (maison != null) HomeTile("Maison", "🏠", Modifier.weight(1f).height(tileHeight)) { runCatching { context.startActivity(maison) } }
         }
+        if (sourceError == null) {
+            Spacer(Modifier.height(12.dp))
+            TvButton("🔲  " + S.mosaic, onMosaic)
+        }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-            TvButton(S.refreshLists, { rebuild() })
+            TvButton(S.refreshLists, {
+                GuideCache.clear()
+                rebuild()
+            })
             TvButton(S.accounts, onAccounts)
             TvButton(if (Parental.unlocked) "🔓 18+" else "🔒 18+", onParental)
             TvButton("⚙ " + S.settingsTitle, onSettings)

@@ -69,6 +69,9 @@ interface IptvProvider {
     /** Programme de toutes les chaînes, à lire avec [GuideStore.entries]. */
     suspend fun fullGuide(): Map<String, List<EpgEntry>> = emptyMap()
 
+    /** Guide plus récent que celui de [fullGuide], s'il était relu sur l'appareil : attend la fin du téléchargement. Null : rien de plus récent. */
+    suspend fun newerGuide(): Map<String, List<EpgEntry>>? = null
+
     /** true si la source fournit une fiche pour les films. */
     val hasMovieInfo: Boolean get() = false
 

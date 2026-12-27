@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.Content
+import com.lexia.player.data.GuideCache
 import com.lexia.player.data.MaisonLink
 import com.lexia.player.data.MaisonRequest
 import com.lexia.player.data.Planner
@@ -43,6 +44,7 @@ import com.lexia.player.i18n.S
 import kotlinx.coroutines.CancellationException
 import com.lexia.player.ui.Charlie
 import com.lexia.player.ui.CharlieLayer
+import com.lexia.player.ui.MosaicScreen
 import com.lexia.player.ui.ParentalScreen
 import com.lexia.player.ui.PodcastDetailScreen
 import com.lexia.player.ui.PodcastsScreen
@@ -61,6 +63,7 @@ private sealed interface Screen {
     data class Browse(val type: ContentType, val first: String = "") : Screen { override val key get() = "browse-$type" }
     data class Series(val series: Content) : Screen { override val key get() = "series-${series.id}" }
     data class Guide(val plans: Boolean = false) : Screen { override val key = "guide" }
+    data object Mosaic : Screen { override val key = "mosaic" }
     data object ParentalCode : Screen { override val key = "parental" }
     data object Settings : Screen { override val key = "settings" }
     data object Podcasts : Screen { override val key = "podcasts" }
@@ -102,6 +105,7 @@ class MainActivity : ComponentActivity() {
         Parental.init(this)
         Charlie.init(this)
         Planner.init(this)
+        GuideCache.init(this)
         // Écran recréé par le système : la demande de Maison a déjà été suivie.
         val request = if (savedInstanceState == null) MaisonRequest.of(intent) else null
         setContent {
@@ -151,7 +155,7 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
     LaunchedEffect(Parental.unlocked) {
         val relocked = wasUnlocked[0] && !Parental.unlocked
         wasUnlocked[0] = Parental.unlocked
-        if (relocked && stack.any { it is Screen.Browse || it is Screen.Series || it is Screen.Guide }) reset(Screen.Home)
+        if (relocked && stack.any { it is Screen.Browse || it is Screen.Series || it is Screen.Guide || it is Screen.Mosaic }) reset(Screen.Home)
     }
     LaunchedEffect(Licensing.premium) { Licensing.announceTrialEnd() }
     // L'écran de l'offre se ferme toujours : l'appli reste utilisable gratuitement.
@@ -181,6 +185,7 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
                     onAccounts = { stack.add(Screen.Accounts) },
                     onEditSource = { stack.add(Screen.Login(blank = false)) },
                     onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide()) },
+                    onMosaic = { stack.add(Screen.Mosaic) },
                     onSettings = { stack.add(Screen.Settings) },
                     onParental = { stack.add(Screen.ParentalCode) },
                     onPodcasts = { if (Licensing.ask(Feature.PODCASTS)) stack.add(Screen.Podcasts) },
@@ -200,6 +205,7 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
                 )
                 is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
                 is Screen.Guide -> GuideScreen(onPlay, current.plans) { stack.add(Screen.Login(blank = false)) }
+                Screen.Mosaic -> MosaicScreen(prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
                 Screen.ParentalCode -> ParentalScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Settings -> SettingsScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }

@@ -128,6 +128,8 @@ class XtreamProvider(
 
     private val guide = GuideStore()
 
+    override suspend fun newerGuide() = guide.newer()
+
     override suspend fun fullGuide(): Map<String, List<EpgEntry>> {
         val u = URLEncoder.encode(username, "UTF-8")
         val p = URLEncoder.encode(password, "UTF-8")

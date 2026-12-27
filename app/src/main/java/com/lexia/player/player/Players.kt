@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -16,25 +17,33 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.lexia.player.data.Http
 
-/** Construction commune des lecteurs (plein écran et aperçu). */
+/** Réseau, formats et sauts communs à tous les lecteurs. */
 @OptIn(UnstableApi::class)
-fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false, transfer: TransferListener? = null): ExoPlayer {
+private fun playerBuilder(context: Context, transfer: TransferListener? = null): ExoPlayer.Builder {
     val http = DefaultHttpDataSource.Factory()
         .setUserAgent(Http.USER_AGENT)
         .setAllowCrossProtocolRedirects(true)
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(30_000)
         .setTransferListener(transfer)
-    val builder = ExoPlayer.Builder(context)
+    return ExoPlayer.Builder(context)
         .setMediaSourceFactory(SafeMediaSourceFactory(DefaultDataSource.Factory(context, http)))
         .setSeekBackIncrementMs(SEEK_STEP_MS)
         .setSeekForwardIncrementMs(SEEK_STEP_MS)
+}
+
+/** Lecteur du plein écran et de l'aperçu. */
+@OptIn(UnstableApi::class)
+fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false, transfer: TransferListener? = null): ExoPlayer {
+    val builder = playerBuilder(context, transfer)
     if (pauseBuffer) {
         // Mémoire tampon plus grande : permet de mettre le direct en pause puis de reprendre en différé.
         builder.setLoadControl(
@@ -46,6 +55,26 @@ fun buildExoPlayer(context: Context, pauseBuffer: Boolean = false, transfer: Tra
         )
     }
     return builder.build()
+}
+
+/** Une des [count] images de la mosaïque : petite réserve, petite définition si le flux a le choix, pas de sous-titres. */
+@OptIn(UnstableApi::class)
+fun buildMosaicPlayer(context: Context, count: Int): ExoPlayer {
+    val (width, height) = MosaicRules.maxSize(count)
+    val selector = DefaultTrackSelector(context)
+    selector.setParameters(selector.buildUponParameters().setMaxVideoSize(width, height).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
+    return playerBuilder(context)
+        // Plus de décodeur matériel libre : Android essaie celui par logiciel.
+        .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+        .setTrackSelector(selector)
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+                .setTargetBufferBytes(MosaicRules.bufferBytes(count, Runtime.getRuntime().maxMemory()))
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build(),
+        )
+        .build()
 }
 
 /**

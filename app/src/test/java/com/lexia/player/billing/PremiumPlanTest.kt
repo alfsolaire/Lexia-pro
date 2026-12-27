@@ -22,6 +22,11 @@ class PremiumPlanTest {
         assertTrue(p.canAddFavorite(500, premium = false))
     }
 
+    @Test fun la_mosaique_reste_gratuite_quoi_que_dise_la_console() {
+        assertTrue(PremiumPlan.parse(200, """{"ok":true,"premium":["multi_ecran"]}""")!!.paid.isEmpty())
+        assertFalse(PremiumPlan.DEFAULT.paid.any { it.id == "multi_ecran" })
+    }
+
     @Test fun reponse_inexploitable_ou_serveur_plus_ancien() {
         assertNull(PremiumPlan.parse(200, """{"ok":true,"essai_jours":30}"""))
         assertNull(PremiumPlan.parse(500, """{"ok":true,"premium":[]}"""))

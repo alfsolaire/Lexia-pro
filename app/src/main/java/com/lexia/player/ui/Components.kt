@@ -45,6 +45,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -75,6 +76,7 @@ fun FocusCard(
     selected: Boolean = false,
     focusScale: Float = 1.05f,
     shape: Shape = RoundedCornerShape(10.dp),
+    focusBorder: Dp = 2.dp,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -93,7 +95,7 @@ fun FocusCard(
                 scaleY = scale
             }
             .background(background, shape)
-            .border(2.dp, if (focused) Accent else Color.Transparent, shape)
+            .border(focusBorder, if (focused) Accent else Color.Transparent, shape)
             .clip(shape)
             .onFocusChanged {
                 focused = it.isFocused

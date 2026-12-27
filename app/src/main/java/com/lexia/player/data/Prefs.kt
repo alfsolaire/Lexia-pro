@@ -102,7 +102,7 @@ class Prefs(context: Context) {
 
     fun removeAccount(id: String) {
         saveAccounts(accounts().filter { it.id != id })
-        val editor = sp.edit().remove("fav:$id")
+        val editor = sp.edit().remove("fav:$id").remove("mosaic:$id")
         ContentType.entries.forEach { editor.remove("recent:$id:$it").remove("pinned:$id:$it") }
         if (sp.getString("current", null) == id) editor.remove("current").putBoolean("logged_in", false)
         editor.apply()
@@ -141,6 +141,11 @@ class Prefs(context: Context) {
         val list = (listOf(key) + recents(type).filter { it != key }).take(MAX_RECENTS)
         sp.edit().putString("recent:$accountId:$type", list.joinToString("\n")).apply()
     }
+
+    /** Chaînes et nombre d'images de la mosaïque. */
+    var mosaic: MosaicPlan?
+        get() = MosaicPlan.decode(sp.getString("mosaic:$accountId", null))
+        set(value) = sp.edit().putString("mosaic:$accountId", value?.encode()).apply()
 
     // ---------- Classement des catégories ----------
 

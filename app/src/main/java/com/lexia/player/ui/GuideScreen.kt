@@ -61,6 +61,7 @@ import com.lexia.player.i18n.S
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -127,6 +128,19 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, openPlans: Boolean = false
         guideFailed = false
         try {
             val channels = provider.items(ContentType.LIVE)
+            // Lu pendant que les chaînes se rangent par pays.
+            launch {
+                guide = try {
+                    provider.fullGuide()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    guideFailed = true
+                    emptyMap()
+                }
+                // Guide gardé sur l'appareil déjà à l'écran : le nouveau le remplace quand il arrive.
+                provider.newerGuide()?.let { guide = it }
+            }
             val categories = provider.categories(ContentType.LIVE)
             data = withContext(Dispatchers.Default) {
                 val byCategory = categories.associate { it.id to Countries.inText(it.name) }
@@ -141,15 +155,6 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, openPlans: Boolean = false
             throw e
         } catch (e: Exception) {
             error = errorInfo(e)
-            return@LaunchedEffect
-        }
-        guide = try {
-            provider.fullGuide()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            guideFailed = true
-            emptyMap()
         }
     }
 

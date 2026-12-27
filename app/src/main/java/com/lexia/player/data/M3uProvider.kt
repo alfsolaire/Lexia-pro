@@ -22,6 +22,8 @@ class M3uProvider(private val url: String) : IptvProvider {
     @Volatile private var guideUrls: List<String> = emptyList()
     private val guide = GuideStore()
 
+    override suspend fun newerGuide() = guide.newer()
+
     override val hasGuide: Boolean get() = guideUrls.isNotEmpty()
 
     override suspend fun fullGuide(): Map<String, List<EpgEntry>> {

@@ -59,7 +59,7 @@ fun PaywallScreen(offer: Offer) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            Feature.entries.filter { it.ready && it in Licensing.plan.paid }
+            Feature.entries.filter { it in Licensing.plan.paid }
                 .joinToString("  ·  ") { S.featureName(it.id) } + "\n" + S.chooseOffer,
             color = TextDim, fontSize = 15.sp, textAlign = TextAlign.Center,
         )
