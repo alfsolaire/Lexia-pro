@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MosaicRulesTest {
-    private fun reason(p: ChannelProblem, code: Int = 0, others: Int = 1, over: Boolean = false) = MosaicRules.reason(p, code, others, over)
+    private fun reason(p: ChannelProblem, code: Int = 0, others: Int = 1) = MosaicRules.reason(p, code, others)
 
     @Test fun refus_du_fournisseur_quand_d_autres_images_jouent() {
         assertEquals(Reason.CONNECTIONS, reason(ChannelProblem.TOO_MANY))
@@ -17,15 +17,14 @@ class MosaicRulesTest {
         assertEquals(Reason.CHANNEL, reason(ChannelProblem.GONE))
     }
 
-    @Test fun abonnement_depasse_une_panne_vague_vient_du_nombre_d_images() {
-        assertEquals(Reason.CONNECTIONS, reason(ChannelProblem.UNREACHABLE, over = true))
-        assertEquals(Reason.CHANNEL, reason(ChannelProblem.UNREACHABLE, over = false))
-        assertEquals(Reason.CHANNEL, reason(ChannelProblem.PROTECTED, over = true))
+    @Test fun une_panne_vague_ne_met_jamais_en_cause_l_abonnement() {
+        assertEquals(Reason.CHANNEL, reason(ChannelProblem.UNREACHABLE))
+        assertEquals(Reason.CHANNEL, reason(ChannelProblem.PROTECTED))
     }
 
     @Test fun plus_de_decodeur() {
         assertEquals(Reason.DEVICE, reason(ChannelProblem.FORMAT, 4001))
-        assertEquals(Reason.DEVICE, reason(ChannelProblem.FORMAT, 4006, over = true))
+        assertEquals(Reason.DEVICE, reason(ChannelProblem.FORMAT, 4006))
         assertEquals(Reason.CHANNEL, reason(ChannelProblem.FORMAT, 4001, others = 0))
         // Format inconnu de l'appareil : le nombre d'images n'y est pour rien.
         assertEquals(Reason.CHANNEL, reason(ChannelProblem.FORMAT, 4005))

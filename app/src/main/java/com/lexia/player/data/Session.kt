@@ -6,7 +6,14 @@ object Session {
     /** Toujours filtré par le contrôle parental. */
     fun build(config: LoginConfig, prefs: Prefs): IptvProvider {
         // Compte lu au moment du filtrage : à la connexion, il n'est enregistré qu'ensuite.
-        return ParentalProvider(source(config, prefs)) { prefs.currentAccount?.id ?: "none" }
+        return ParentalProvider(source(config, prefs)) { prefs.accountId }
+    }
+
+    /** Le compte ouvert, ou tous ensemble. */
+    fun build(prefs: Prefs): IptvProvider? {
+        if (!prefs.combined) return prefs.load()?.let { build(it, prefs) }
+        val sources = prefs.accounts().map { CombinedProvider.Source(it.id, it.name, source(it.config, prefs)) }
+        return ParentalProvider(CombinedProvider(sources, prefs::adoptFavorites)) { Reunion.ALL }
     }
 
     private fun source(config: LoginConfig, prefs: Prefs): IptvProvider {
@@ -40,8 +47,7 @@ object Session {
     fun restore(prefs: Prefs): Boolean {
         if (provider != null) return true
         if (!prefs.loggedIn) return false
-        val config = prefs.load() ?: return false
-        provider = build(config, prefs)
-        return true
+        provider = build(prefs)
+        return provider != null
     }
 }

@@ -63,7 +63,7 @@ object Planner {
         }.filter { it.end > System.currentTimeMillis() }
     }
 
-    val account: String get() = prefs.currentAccount?.id.orEmpty()
+    val account: String get() = prefs.accountId
 
     /** Programmes du compte ouvert. */
     fun mine(): List<Planned> = account.let { id -> all.filter { it.account == id } }

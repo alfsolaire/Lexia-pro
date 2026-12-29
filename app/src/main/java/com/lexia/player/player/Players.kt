@@ -115,13 +115,32 @@ object PreviewPlayer {
     private var player: ExoPlayer? = null
     private var currentUrl: String? = null
 
+    /** Adresses de la même chaîne chez les autres comptes, essayées si la première refuse. */
+    private var others: List<String> = emptyList()
+    private var wasReady = false
+
+    private fun next(): Boolean {
+        val url = others.firstOrNull() ?: return false
+        if (wasReady) return false
+        others = others.drop(1)
+        load(url)
+        return true
+    }
+
+    private fun load(url: String) {
+        val p = player ?: return
+        p.setMediaItem(mediaItemFor(url))
+        p.prepare()
+        p.playWhenReady = true
+    }
+
     /** Pourquoi l'aperçu ne s'affiche pas (null : tout va bien). */
     var problem by mutableStateOf<ChannelProblem?>(null)
         private set
 
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            problem = ChannelProblem.of(error).first
+            if (!next()) problem = ChannelProblem.of(error).first
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -129,13 +148,15 @@ object PreviewPlayer {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY && problem == ChannelProblem.SLOW) problem = null
+            if (state != Player.STATE_READY) return
+            wasReady = true
+            if (problem == ChannelProblem.SLOW) problem = null
         }
     }
 
     /** Appelé après [ChannelProblem.SLOW_MS] : l'aperçu charge toujours. */
     fun checkSlow() {
-        if (problem == null && player?.playbackState == Player.STATE_BUFFERING) problem = ChannelProblem.SLOW
+        if (problem == null && player?.playbackState == Player.STATE_BUFFERING && !next()) problem = ChannelProblem.SLOW
     }
 
     fun get(context: Context): ExoPlayer =
@@ -145,22 +166,24 @@ object PreviewPlayer {
             player = it
         }
 
-    fun play(context: Context, url: String) {
+    fun play(context: Context, urls: List<String>) {
+        val url = urls.firstOrNull() ?: return
         val p = get(context)
         if (url == currentUrl && p.playbackState != androidx.media3.common.Player.STATE_IDLE) {
             p.play()
             return
         }
         currentUrl = url
+        others = urls.drop(1)
+        wasReady = false
         problem = null
-        p.setMediaItem(mediaItemFor(url))
-        p.prepare()
-        p.playWhenReady = true
+        load(url)
     }
 
     fun stop() {
         problem = null
         currentUrl = null
+        others = emptyList()
         player?.stop()
         player?.clearMediaItems()
     }

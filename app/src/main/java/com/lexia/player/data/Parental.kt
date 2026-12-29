@@ -45,8 +45,26 @@ object AdultRules {
 
     /** Pour les films et séries, seul le fournisseur ou la catégorie compte : un titre ne prouve rien (« xXx »). */
     fun itemHidden(item: Content, hiddenCategories: Set<String>, allowed: Set<String>): Boolean =
-        item.categoryId in hiddenCategories ||
+        (if (item.variants.isEmpty()) item.categoryId in hiddenCategories else item.variants.any { it.categoryId in hiddenCategories }) ||
             (key(item.type, item.categoryId) !in allowed && (item.adult || (item.type == ContentType.LIVE && isAdult(item.name))))
+
+    class Choices(val locked: Set<String>, val allowed: Set<String>)
+
+    /** « Tous mes comptes » : ce qui est masqué à la main dans un compte l'est aussi ici ; un choix fait ici ([own]) l'emporte. */
+    fun inherited(type: ContentType, categories: List<Category>, own: Choices, from: (String) -> Choices): Choices {
+        val joined = categories.filter { it.origins.isNotEmpty() }
+        if (joined.isEmpty()) return own
+        val known = HashMap<String, Choices>()
+        val locked = own.locked.toMutableSet()
+        val allowed = own.allowed.toMutableSet()
+        for (c in joined) {
+            val key = key(type, c.id)
+            if (key in own.locked || key in own.allowed) continue
+            val choices = c.origins.map { o -> known.getOrPut(o.account) { from(o.account) } to key(type, o.id) }
+            if (choices.any { (a, k) -> k in a.locked }) locked += key else if (choices.all { (a, k) -> k in a.allowed }) allowed += key
+        }
+        return Choices(locked, allowed)
+    }
 
     /** Attente après [fails] codes faux : rien avant 5, puis 1, 2, 4, 8 et 15 minutes. */
     fun waitMs(fails: Int): Long = if (fails < 5) 0 else minOf(15L, 1L shl minOf(fails - 5, 4)) * 60_000L
@@ -138,12 +156,17 @@ object Parental {
 
     fun allowed(account: String): Set<String> = sp.getStringSet("allowed:$account", emptySet())?.toSet().orEmpty()
 
+    /** Choix valables pour ces catégories, ceux de chaque compte compris quand ils sont réunis. */
+    fun choices(account: String, type: ContentType, categories: List<Category>): AdultRules.Choices =
+        AdultRules.inherited(type, categories, AdultRules.Choices(locked(account), allowed(account))) { AdultRules.Choices(locked(it), allowed(it)) }
+
     fun toggle(account: String, type: ContentType, category: Category) {
         if (!unlocked) return
         val key = AdultRules.key(type, category.id)
         val locked = locked(account)
         val allowed = allowed(account)
-        val hidden = AdultRules.categoryHidden(type, category, locked, allowed)
+        val now = choices(account, type, listOf(category))
+        val hidden = AdultRules.categoryHidden(type, category, now.locked, now.allowed)
         sp.edit()
             .putStringSet("locked:$account", if (hidden) locked - key else locked + key)
             .putStringSet("allowed:$account", if (hidden) allowed + key else allowed - key)
@@ -157,23 +180,24 @@ class ParentalProvider(private val inner: IptvProvider, private val accountId: (
     private val categoryCache = HashMap<ContentType, List<Category>>()
 
     suspend fun allCategories(type: ContentType): List<Category> = mutex.withLock {
-        categoryCache[type] ?: inner.categories(type).also { categoryCache[type] = it }
+        // Les comptes réunis gardent eux-mêmes leur liste : elle change quand un compte en panne revient.
+        if (inner is CombinedProvider) inner.categories(type) else categoryCache[type] ?: inner.categories(type).also { categoryCache[type] = it }
     }
 
-    private suspend fun hiddenIds(type: ContentType): Set<String> {
-        val locked = Parental.locked(accountId())
-        val allowed = Parental.allowed(accountId())
-        return allCategories(type).filter { AdultRules.categoryHidden(type, it, locked, allowed) }.mapTo(HashSet()) { it.id }
+    private suspend fun rules(type: ContentType): Pair<Set<String>, Set<String>> {
+        val all = allCategories(type)
+        val c = Parental.choices(accountId(), type, all)
+        return all.filter { AdultRules.categoryHidden(type, it, c.locked, c.allowed) }.mapTo(HashSet()) { it.id } to c.allowed
     }
 
     // Hors de l'écran (1.15.2) : lire 14 000 noms bloquait la télé plusieurs secondes, et la Fire TV fermait l'appli.
     override suspend fun categories(type: ContentType): List<Category> = withContext(Dispatchers.Default) {
         val all = allCategories(type)
         if (!Parental.hiding) return@withContext all
-        val hidden = hiddenIds(type)
+        val hidden = rules(type).first
         // Une catégorie dont tout le contenu est masqué disparaît aussi.
-        val before = inner.items(type).mapTo(HashSet()) { it.categoryId }
-        val after = items(type).mapTo(HashSet()) { it.categoryId }
+        val before = inner.items(type).flatMapTo(HashSet()) { it.categoryIds }
+        val after = items(type).flatMapTo(HashSet()) { it.categoryIds }
         all.filter { it.id !in hidden && (it.id in after || it.id !in before) }
     }
 
@@ -188,8 +212,7 @@ class ParentalProvider(private val inner: IptvProvider, private val accountId: (
     /** Sans aucun contenu 18+, code ou pas : ce qui est montré à une autre appli (Maison). */
     suspend fun safeItems(type: ContentType): List<Content> = withContext(Dispatchers.Default) {
         val all = inner.items(type)
-        val hidden = hiddenIds(type)
-        val allowed = Parental.allowed(accountId())
+        val (hidden, allowed) = rules(type)
         sorted[type]?.let { if (it.all === all && it.hidden == hidden && it.allowed == allowed) return@withContext it.shown }
         all.filterNot { AdultRules.itemHidden(it, hidden, allowed) }.also { sorted[type] = Sorted(all, hidden, allowed, it) }
     }

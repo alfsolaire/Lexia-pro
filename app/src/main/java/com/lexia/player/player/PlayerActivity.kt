@@ -46,6 +46,7 @@ import com.lexia.player.data.ContentType
 import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.Session
+import com.lexia.player.data.choices
 import com.lexia.player.data.favoriteKey
 import com.lexia.player.data.programmes
 import com.lexia.player.ui.timeRange
@@ -70,13 +71,18 @@ class PlayerActivity : ComponentActivity() {
     private var problemShown = false
     private var retrying = false
 
+    /** Quel compte est essayé, quand plusieurs proposent cette chaîne (« Tous mes comptes »). */
+    private var attempt = 0
+
     /** La chaîne en cours a déjà donné une image. */
     private var wasReady = false
     private var slowPending = false
     private val slowCheck = Runnable {
         slowPending = false
         val p = player
-        if (p != null && p.playWhenReady && p.playbackState != Player.STATE_READY) showProblem(ChannelProblem.SLOW, "TIMEOUT")
+        if (p != null && p.playWhenReady && p.playbackState != Player.STATE_READY) {
+            if (!tryOtherAccount()) showProblem(ChannelProblem.SLOW, "TIMEOUT")
+        }
     }
     private var lastLiveRetry = 0L
     private var recorder: LiveRecorder? = null
@@ -102,7 +108,7 @@ class PlayerActivity : ComponentActivity() {
         override fun run() {
             val p = player ?: return
             val item = PlayQueue.items.getOrNull(PlayQueue.index) ?: return
-            infoPanel.text = streamInfo.text(p, item.name, item.url.orEmpty(), SystemClock.elapsedRealtime())
+            infoPanel.text = streamInfo.text(p, item.name, current?.url.orEmpty(), SystemClock.elapsedRealtime())
             handler.postDelayed(this, 1000)
         }
     }
@@ -307,6 +313,7 @@ class PlayerActivity : ComponentActivity() {
                 // En direct (ou en différé), une coupure renvoie au direct, une fois toutes les 20 s au plus.
                 val now = System.currentTimeMillis()
                 val (problem, code) = ChannelProblem.of(error)
+                if (tryOtherAccount()) return
                 if (isLive && (wasReady || problem.mayRecover) && now - lastLiveRetry > 20_000) {
                     lastLiveRetry = now
                     showOverlay(S.reconnecting, 3000)
@@ -324,7 +331,10 @@ class PlayerActivity : ComponentActivity() {
                 subtitleButton?.visibility = if (subtitles) View.VISIBLE else View.GONE
                 // Les pistes ont changé : une liste ouverte désignerait les anciennes.
                 if (!subtitles) subtitleMenu.hide()
-                if (ChannelProblem.noReadableVideo(tracks)) showProblem(ChannelProblem.FORMAT, "VIDEO_FORMAT")
+                if (ChannelProblem.noReadableVideo(tracks)) {
+                    // Après cet événement : changer de vidéo pendant qu'il est distribué troublerait le lecteur.
+                    handler.post { if (player != null && !tryOtherAccount()) showProblem(ChannelProblem.FORMAT, "VIDEO_FORMAT") }
+                }
             }
 
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
@@ -351,9 +361,9 @@ class PlayerActivity : ComponentActivity() {
                     return
                 }
                 if (state != Player.STATE_ENDED || isLive) return
-                current?.url?.let {
-                    prefs.clearResume(it)
-                    if (current?.podcast == true) prefs.markListened(it)
+                current?.let { c ->
+                    c.choices.forEach { v -> v.url?.let(prefs::clearResume) }
+                    if (c.podcast) c.url?.let(prefs::markListened)
                 }
                 current = null
                 // Enchaîne automatiquement l'épisode suivant.
@@ -386,13 +396,29 @@ class PlayerActivity : ComponentActivity() {
         if (::playerView.isInitialized) playerView.player = null
     }
 
+    /** Un compte refuse la chaîne au démarrage : le suivant prend le relais. Une fois l'image arrivée, on n'en change plus. */
+    private fun tryOtherAccount(): Boolean {
+        val next = PlayQueue.items.getOrNull(PlayQueue.index)?.choices?.getOrNull(attempt + 1) ?: return false
+        if (wasReady) return false
+        attempt++
+        cancelSlowCheck()
+        retrying = true
+        play(PlayQueue.index)
+        retrying = false
+        showOverlay(S.otherAccount(next.accountName), 4000)
+        return true
+    }
+
     private fun play(index: Int) {
         val items = PlayQueue.items
         if (items.isEmpty()) return
         val i = ((index % items.size) + items.size) % items.size
         PlayQueue.index = i
-        val item = items[i]
-        val url = item.url ?: return
+        if (!retrying) attempt = 0
+        val choices = items[i].choices
+        val chosen = choices.getOrNull(attempt) ?: return
+        val url = chosen.url ?: return
+        val item = items[i].copy(url = url)
         stopTimeshift()
         rewindSubtitles?.stop()
         subtitleMenu.hide()
@@ -412,7 +438,7 @@ class PlayerActivity : ComponentActivity() {
         if (item.type != ContentType.SERIES && !item.podcast) prefs.addRecent(item.type, favoriteKey(item))
         showArtwork(item)
 
-        val savedAt = if (item.type == ContentType.LIVE) null else prefs.resumePosition(url)
+        val savedAt = if (item.type == ContentType.LIVE) null else choices.firstNotNullOfOrNull { v -> v.url?.let(prefs::resumePosition) }
         val resumeAt = savedAt?.takeIf { Licensing.has(Feature.RESUME) }
         player?.run {
             if (resumeAt != null) setMediaItem(mediaItemFor(url), resumeAt) else setMediaItem(mediaItemFor(url))
@@ -464,10 +490,14 @@ class PlayerActivity : ComponentActivity() {
         val position = p.currentPosition
         when {
             position >= duration * 0.95 -> {
-                prefs.clearResume(url)
+                item.choices.forEach { v -> v.url?.let(prefs::clearResume) }
                 if (item.podcast) prefs.markListened(url)
             }
-            position > MIN_RESUME_MS -> prefs.saveResume(url, position, duration)
+            position > MIN_RESUME_MS -> {
+                // Une seule position par film, quel que soit le compte qui le donne.
+                item.choices.forEach { v -> v.url?.takeIf { it != url }?.let(prefs::clearResume) }
+                prefs.saveResume(url, position, duration)
+            }
         }
     }
 

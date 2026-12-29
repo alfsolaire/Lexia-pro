@@ -56,7 +56,9 @@ import com.lexia.player.data.Planner
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.PublicGuides
 import com.lexia.player.data.Session
+import com.lexia.player.data.categoryIds
 import com.lexia.player.data.favoriteKey
+import com.lexia.player.data.isIn
 import com.lexia.player.i18n.S
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -192,7 +194,7 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, openPlans: Boolean = false
         if (country == ALL) d.channels else d.channels.filterIndexed { i, _ -> d.countryOf[i] == country }
     }
     val categories = remember(d, inCountry) {
-        val present = inCountry.mapTo(HashSet()) { it.categoryId }
+        val present = inCountry.flatMapTo(HashSet()) { it.categoryIds }
         d.categories.filter { it.id in present }.distinctBy { it.id }
     }
     val lines by produceState<List<GuideLine>?>(null, d, country, category, guide, extra, onlyListed) {
@@ -202,7 +204,7 @@ fun GuideScreen(onPlay: (List<Content>, Int) -> Unit, openPlans: Boolean = false
             val others = ArrayList<GuideLine>()
             d.channels.forEachIndexed { i, channel ->
                 if (country != ALL && d.countryOf[i] != country) return@forEachIndexed
-                if (category != ALL && channel.categoryId != category) return@forEachIndexed
+                if (category != ALL && !channel.isIn(category)) return@forEachIndexed
                 val entries = guide?.let { GuideStore.entries(it, channel) }.orEmpty()
                     .ifEmpty { extra[d.countryOf[i]]?.get(d.keys[i]).orEmpty() }
                 (if (d.favorite[i]) favorites else if (entries.isNotEmpty()) listed else others) += GuideLine(channel, entries)

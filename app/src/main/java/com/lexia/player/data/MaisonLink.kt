@@ -111,20 +111,20 @@ object MaisonLink {
         scope.launch {
             try {
                 val prefs = Prefs(app)
-                val account = prefs.currentAccount
-                if (account == null || !Session.restore(prefs)) {
+                if (!prefs.loggedIn || !Session.restore(prefs)) {
                     store(app).edit().clear().apply()
                     return@launch
                 }
                 val provider = Session.provider ?: return@launch
                 val chosen = choose((provider as? ParentalProvider)?.safeItems(ContentType.LIVE) ?: provider.items(ContentType.LIVE), prefs.favorites(), prefs.recents(ContentType.LIVE))
-                val secrets = listOf(account.config.username, account.config.password)
+                val account = prefs.accountId
+                val secrets = prefs.accounts().flatMap { listOf(it.config.username, it.config.password) }
                 val now = System.currentTimeMillis()
                 val rows = chosen.map { (c, favorite) ->
                     val entries = withTimeoutOrNull(20_000) {
                         try { provider.programmes(c) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
                     }.orEmpty().filter { it.end > now }.sortedBy { it.start }.take(PROGRAMMES)
-                    Row(opaque(account.id, favoriteKey(c)), c.name, safeLogo(c.logo, secrets), favorite, entries)
+                    Row(opaque(account, favoriteKey(c)), c.name, safeLogo(c.logo, secrets), favorite, entries)
                 }
                 if (Parental.unlocked) return@launch
                 store(app).edit().putString("rows", encode(rows).toString()).remove("failed").putLong("at", now).apply()
@@ -143,12 +143,12 @@ object MaisonLink {
 
     /** La chaîne demandée, au milieu des favorites et récentes pour pouvoir zapper. Null : elle n'existe plus ou elle est masquée. */
     suspend fun find(prefs: Prefs, key: String): Pair<List<Content>, Int>? {
-        val account = prefs.currentAccount ?: return null
+        val account = prefs.accountId
         val items = Session.provider?.items(ContentType.LIVE) ?: return null
         val list = choose(items, prefs.favorites(), prefs.recents(ContentType.LIVE)).map { it.first }
-        val index = list.indexOfFirst { opaque(account.id, favoriteKey(it)) == key }
+        val index = list.indexOfFirst { opaque(account, favoriteKey(it)) == key }
         if (index >= 0) return list to index
-        return items.find { opaque(account.id, favoriteKey(it)) == key }?.let { listOf(it) to 0 }
+        return items.find { opaque(account, favoriteKey(it)) == key }?.let { listOf(it) to 0 }
     }
 }
 

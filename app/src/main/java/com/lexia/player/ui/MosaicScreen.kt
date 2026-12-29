@@ -63,7 +63,9 @@ import com.lexia.player.data.Parental
 import com.lexia.player.data.Prefs
 import com.lexia.player.data.SearchText
 import com.lexia.player.data.Session
+import com.lexia.player.data.choices
 import com.lexia.player.data.favoriteKey
+import com.lexia.player.data.sparing
 import com.lexia.player.i18n.S
 import com.lexia.player.player.CellProblem
 import com.lexia.player.player.MosaicCell
@@ -73,14 +75,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 2 ou 4 chaînes à la fois (1.19.0), gratuit : d'abord le choix et l'avertissement sur les connexions, puis les images. */
+/** 2 ou 4 chaînes à la fois (1.19.0), gratuit : d'abord le choix, puis les images. */
 @Composable
 fun MosaicScreen(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit, onEditSource: () -> Unit) {
     val provider = Session.provider ?: return
     var channels by remember { mutableStateOf<List<Content>?>(null) }
     var error by remember { mutableStateOf<ErrorInfo?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    var allowed by remember { mutableStateOf<Int?>(null) }
     var plan by remember { mutableStateOf<MosaicPlan?>(null) }
     var watching by rememberSaveable { mutableStateOf(false) }
 
@@ -101,16 +102,6 @@ fun MosaicScreen(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit, onEditSourc
             error = errorInfo(e)
         }
     }
-    LaunchedEffect(provider) {
-        allowed = try {
-            provider.accountInfo().maxConnections?.toIntOrNull()?.takeIf { it > 0 }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null // Seulement un conseil : la mosaïque s'ouvre quand même.
-        }
-    }
-
     error?.let {
         ErrorMessage("${it.problem}\n${it.action}", { reload++ }, onEditSource, S.sourceProblem, it.code)
         return
@@ -127,9 +118,9 @@ fun MosaicScreen(prefs: Prefs, onPlay: (List<Content>, Int) -> Unit, onEditSourc
     }
     if (watching) {
         BackHandler { watching = false }
-        MosaicGrid(items, prefs, current, allowed, ::save, onPlay)
+        MosaicGrid(items, prefs, current, ::save, onPlay)
     } else {
-        MosaicChoice(current.count, allowed) {
+        MosaicChoice(current.count) {
             save(current.copy(count = it))
             watching = true
         }
@@ -146,7 +137,7 @@ private fun suggestions(prefs: Prefs): List<String> {
 }
 
 @Composable
-private fun MosaicChoice(count: Int, allowed: Int?, onChoose: (Int) -> Unit) {
+private fun MosaicChoice(count: Int, onChoose: (Int) -> Unit) {
     val focus = remember { FocusRequester() }
     Column(
         Modifier.fillMaxSize().background(Bg).padding(horizontal = 80.dp, vertical = 32.dp),
@@ -169,27 +160,20 @@ private fun MosaicChoice(count: Int, allowed: Int?, onChoose: (Int) -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text((if (allowed != null && allowed < n) "⚠  " else "") + S.mosaicImages(n), color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(S.mosaicImages(n), color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(26.dp))
-        Text("⚠  " + S.mosaicConnections, color = Warning, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
-        // Hauteur fixe : rien ne bouge quand la réponse du fournisseur arrive.
-        Text(allowed?.let { S.mosaicMax(it) }.orEmpty(), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp).height(24.dp))
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
-
-private val Warning = Color(0xFFFFC46B)
 
 @Composable
 private fun MosaicGrid(
     items: List<Content>,
     prefs: Prefs,
     plan: MosaicPlan,
-    allowed: Int?,
     onPlan: (MosaicPlan) -> Unit,
     onPlay: (List<Content>, Int) -> Unit,
 ) {
@@ -211,8 +195,7 @@ private fun MosaicGrid(
     shown.forEachIndexed { i, channel ->
         LaunchedEffect(channel?.url, active) {
             val cell = cells[i]
-            val url = channel?.url
-            if (!active || url == null) {
+            if (!active || channel?.url == null) {
                 cell.stop()
                 return@LaunchedEffect
             }
@@ -220,7 +203,9 @@ private fun MosaicGrid(
             // À l'ouverture, la case qui a le son d'abord ; ensuite, une chaîne changée démarre tout de suite.
             val opening = cells.none { it.player != null }
             val rank = if (!opening || i == selected) 0 else if (i < selected) i + 1 else i
-            cell.start(url, plan.count, MosaicRules.startDelay(rank), allowed != null && shown.count { it != null } > allowed) {
+            // Plusieurs comptes réunis : chaque image prend d'abord le moins occupé.
+            val busy = cells.mapNotNull { if (it === cell) null else it.account }
+            cell.start(channel.sparing(busy).choices, plan.count, MosaicRules.startDelay(rank)) {
                 cells.count { it !== cell && it.playing }
             }
         }

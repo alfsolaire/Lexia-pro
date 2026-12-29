@@ -72,13 +72,23 @@ class Prefs(context: Context) {
         sp.edit().putString("accounts", array.toString()).apply()
     }
 
+    /** Le compte ouvert ; null aussi pour « Tous mes comptes » (voir [combined]). */
     val currentAccount: Account?
         get() {
             val id = sp.getString("current", null) ?: return null
-            return accounts().find { it.id == id }
+            if (id != Reunion.ALL) return accounts().find { it.id == id }
+            return if (combined) null else accounts().firstOrNull()
         }
 
-    val loggedIn: Boolean get() = sp.getBoolean("logged_in", false) && currentAccount != null
+    /** « Tous mes comptes » est ouvert. */
+    val combined: Boolean get() = sp.getString("current", null) == Reunion.ALL && mergeAllowed && accounts().size > 1
+
+    /** Dernier état connu de l'option « comptes » : sans elle, le premier compte s'ouvre, et le choix reste gardé. */
+    var mergeAllowed: Boolean
+        get() = sp.getBoolean("merge_ok", true)
+        set(value) = sp.edit().putBoolean("merge_ok", value).apply()
+
+    val loggedIn: Boolean get() = sp.getBoolean("logged_in", false) && (combined || currentAccount != null)
 
     fun load(): LoginConfig? = currentAccount?.config
 
@@ -104,11 +114,20 @@ class Prefs(context: Context) {
         saveAccounts(accounts().filter { it.id != id })
         val editor = sp.edit().remove("fav:$id").remove("mosaic:$id")
         ContentType.entries.forEach { editor.remove("recent:$id:$it").remove("pinned:$id:$it") }
-        if (sp.getString("current", null) == id) editor.remove("current").putBoolean("logged_in", false)
+        when (sp.getString("current", null)) {
+            id -> editor.remove("current").putBoolean("logged_in", false)
+            // Plus qu'un compte : il n'y a plus rien à réunir.
+            Reunion.ALL -> accounts().filter { it.id != id }.singleOrNull()?.let { editor.putString("current", it.id) }
+        }
         editor.apply()
     }
 
-    private val accountId: String get() = sp.getString("current", null) ?: "none"
+    /** À qui sont les favoris, récents et classements en cours. */
+    val accountId: String
+        get() {
+            val id = sp.getString("current", null) ?: return "none"
+            return if (id != Reunion.ALL || combined) id else currentAccount?.id ?: "none"
+        }
 
     // ---------- Réglages ----------
 
@@ -131,6 +150,21 @@ class Prefs(context: Context) {
         if (!current.remove(key)) current.add(key)
         sp.edit().putStringSet("fav:$accountId", current).apply()
         return current
+    }
+
+    /** « Tous mes comptes » reprend les favoris de chaque compte, une seule fois : celui retiré ici ne revient pas. */
+    fun adoptFavorites(items: List<Content>) {
+        val own = HashMap<String, Set<String>>()
+        val done = sp.getStringSet("adopted", emptySet()).orEmpty()
+        val seen = HashSet(done)
+        val added = HashSet<String>()
+        for (item in items) for (v in item.variants) {
+            val key = "${item.type}:${v.id}"
+            if (key in own.getOrPut(v.account) { sp.getStringSet("fav:${v.account}", emptySet()).orEmpty() } && seen.add("${v.account}|$key")) added += favoriteKey(item)
+        }
+        if (seen.size == done.size) return
+        val key = "fav:${Reunion.ALL}"
+        sp.edit().putStringSet("adopted", seen).putStringSet(key, sp.getStringSet(key, emptySet()).orEmpty() + added).apply()
     }
 
     /** Clés ([favoriteKey]) des derniers contenus ouverts, du plus récent au plus ancien. */

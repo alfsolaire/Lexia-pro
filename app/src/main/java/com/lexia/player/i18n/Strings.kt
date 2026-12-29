@@ -129,6 +129,10 @@ interface Strings {
     fun episode(number: Int, title: String): String
 
     // Comptes
+    val allAccounts: String
+    val allAccountsHelp: String
+    fun otherAccount(name: String): String
+    fun accountSilent(names: String): String
     val accountsIntro: String
     val currentAccount: String
     val confirmDelete: String
@@ -171,8 +175,6 @@ interface Strings {
     fun charlieWon(n: Int): String
     val mosaic: String
     val mosaicIntro: String
-    val mosaicConnections: String
-    fun mosaicMax(n: Int): String
     fun mosaicImages(n: Int): String
     val mosaicHint: String
     val mosaicPick: String

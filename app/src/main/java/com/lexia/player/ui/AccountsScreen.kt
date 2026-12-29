@@ -31,6 +31,7 @@ import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
 import com.lexia.player.data.LoginConfig
 import com.lexia.player.data.Prefs
+import com.lexia.player.data.Reunion
 import com.lexia.player.data.Session
 
 @Composable
@@ -42,7 +43,7 @@ fun AccountsScreen(
 ) {
     var accounts by remember { mutableStateOf(prefs.accounts()) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
-    val currentId = remember(accounts) { prefs.currentAccount?.id }
+    val currentId = remember(accounts) { if (prefs.loggedIn) prefs.accountId else null }
     val firstFocus = remember { FocusRequester() }
 
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 36.dp)) {
@@ -57,6 +58,28 @@ fun AccountsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
         ) {
+            // À partir de deux abonnements : les voir ensemble. Même option que changer de compte.
+            if (accounts.size > 1) item {
+                FocusCard(
+                    onClick = click@{
+                        if (!Licensing.ask(Feature.ACCOUNTS)) return@click
+                        prefs.mergeAllowed = true
+                        prefs.switchTo(Reunion.ALL)
+                        Session.provider = Session.build(prefs)
+                        onSwitched()
+                    },
+                    onFocus = { pendingDelete = null }, selected = currentId == Reunion.ALL, focusScale = 1.02f,
+                    modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
+                ) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        Text(
+                            "⧉  " + S.allAccounts + if (currentId == Reunion.ALL) "   ${S.currentAccount}" else "",
+                            color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(S.allAccountsHelp, color = TextDim, fontSize = 14.sp)
+                    }
+                }
+            }
             itemsIndexed(accounts) { index, account ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     FocusCard(
@@ -71,7 +94,7 @@ fun AccountsScreen(
                         selected = account.id == currentId,
                         focusScale = 1.02f,
                         modifier = Modifier.weight(1f)
-                            .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
+                            .then(if (index == 0 && accounts.size == 1) Modifier.focusRequester(firstFocus) else Modifier),
                     ) {
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                             Text(
@@ -94,7 +117,9 @@ fun AccountsScreen(
                             val wasCurrent = account.id == currentId
                             prefs.removeAccount(account.id)
                             accounts = prefs.accounts()
-                            if (wasCurrent) {
+                            if (currentId == Reunion.ALL) {
+                                Session.provider = Session.build(prefs)
+                            } else if (wasCurrent) {
                                 Session.provider = null
                                 onCurrentRemoved()
                             }

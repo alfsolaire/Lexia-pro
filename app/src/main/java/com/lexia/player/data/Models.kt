@@ -2,7 +2,14 @@ package com.lexia.player.data
 
 enum class ContentType { LIVE, MOVIE, SERIES }
 
-data class Category(val id: String, val name: String)
+data class Category(
+    val id: String,
+    val name: String,
+    /** « Tous mes comptes » : la même catégorie chez chaque compte. */
+    val origins: List<Origin> = emptyList(),
+) {
+    data class Origin(val account: String, val id: String)
+}
 
 /** Une chaîne, un film, une série ou un épisode. [url] est null pour une série dont il faut charger les épisodes. */
 data class Content(
@@ -20,6 +27,8 @@ data class Content(
     val country: String? = null,
     /** Signalé « pour adultes » par le fournisseur. */
     val adult: Boolean = false,
+    /** « Tous mes comptes » : ce contenu chez chacun des comptes, dans l'ordre où les essayer (voir Reunion.kt). */
+    val variants: List<Variant> = emptyList(),
 )
 
 /** Fiche d'un film. */
@@ -55,6 +64,8 @@ data class AccountInfo(
     val expiry: Long?,
     val activeConnections: String?,
     val maxConnections: String?,
+    /** « Tous mes comptes » : noms de ceux qui ne répondent pas. */
+    val missing: List<String> = emptyList(),
 )
 
 interface IptvProvider {
@@ -62,6 +73,9 @@ interface IptvProvider {
     suspend fun categories(type: ContentType): List<Category>
     suspend fun items(type: ContentType): List<Content>
     suspend fun seriesDetails(series: Content): SeriesDetails
+
+    /** « Tous mes comptes » : noms de ceux dont la liste n'a pas pu être lue. */
+    suspend fun missing(type: ContentType): List<String> = emptyList()
 
     /** true si la source fournit un guide des programmes. */
     val hasGuide: Boolean get() = false

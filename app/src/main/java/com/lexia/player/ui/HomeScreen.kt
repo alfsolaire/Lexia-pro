@@ -61,8 +61,7 @@ fun HomeScreen(
     onParental: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    val config = remember { prefs.load() }
-    val accountName = remember { prefs.currentAccount?.name }
+    val accountName = remember { if (prefs.combined) S.allAccounts else prefs.currentAccount?.name }
     var provider by remember { mutableStateOf(Session.provider) }
     var account by remember { mutableStateOf<AccountInfo?>(null) }
     val firstFocus = remember { FocusRequester() }
@@ -128,8 +127,7 @@ fun HomeScreen(
     }
 
     fun rebuild() {
-        val cfg = config ?: return
-        Session.provider = Session.build(cfg, prefs)
+        Session.provider = Session.build(prefs) ?: return
         provider = Session.provider
     }
 
@@ -280,8 +278,9 @@ private fun HomeTile(title: String, emoji: String, modifier: Modifier, onClick: 
 }
 
 private fun accountLine(a: AccountInfo): String = buildList {
-    add(a.username)
+    if (a.username.isNotEmpty()) add(a.username)
     a.status?.let { add(it) }
     a.expiry?.let { add(S.expiresOn(DateFormat.getDateInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it * 1000)))) }
     if (a.maxConnections != null) add(S.connections(a.activeConnections ?: "0", a.maxConnections))
+    if (a.missing.isNotEmpty()) add("⚠  " + S.accountSilent(a.missing.joinToString()))
 }.joinToString("  ·  ")

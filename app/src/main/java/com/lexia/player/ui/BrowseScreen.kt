@@ -71,7 +71,11 @@ import com.lexia.player.data.Prefs
 import com.lexia.player.data.SearchText
 import com.lexia.player.data.Session
 import com.lexia.player.data.programmes
+import com.lexia.player.data.accountNames
+import com.lexia.player.data.categoryIds
+import com.lexia.player.data.choices
 import com.lexia.player.data.favoriteKey
+import com.lexia.player.data.isIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +106,7 @@ fun BrowseScreen(
     val provider = Session.provider ?: return
     var categories by remember { mutableStateOf<List<Category>?>(null) }
     var items by remember { mutableStateOf<List<Content>>(emptyList()) }
+    var silent by remember { mutableStateOf<List<String>>(emptyList()) }
     var error by remember { mutableStateOf<ErrorInfo?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf(first.ifEmpty { ALL }) }
@@ -157,6 +162,9 @@ fun BrowseScreen(
         try {
             val cats = provider.categories(type)
             items = provider.items(type)
+            silent = provider.missing(type)
+            // « Tous mes comptes » vient peut-être de reprendre les favoris de chacun.
+            favorites = prefs.favorites()
             categories = cats
         } catch (e: CancellationException) {
             throw e
@@ -176,7 +184,7 @@ fun BrowseScreen(
         error != null -> error?.let { ErrorMessage("${it.problem}\n${it.action}", { reloadKey++ }, onEditSource, S.sourceProblem, it.code) }
         cats == null -> Loading(S.loadingTitle(title))
         else -> {
-            val counts = remember(items) { items.groupingBy { it.categoryId }.eachCount() }
+            val counts = remember(items) { HashMap<String, Int>().also { n -> items.forEach { i -> i.categoryIds.forEach { c -> n[c] = (n[c] ?: 0) + 1 } } } }
             val byKey = remember(items) { items.associateBy { favoriteKey(it) } }
             val recentLabel = if (type == ContentType.LIVE) S.recentChannels else S.recentlyWatched
             // Noms préparés une seule fois, à part (listes de plusieurs milliers de chaînes).
@@ -230,7 +238,7 @@ fun BrowseScreen(
                         val catRank = shownCats.filter { it.id != ALL && !it.id.startsWith(COUNTRY) }.associate { it.id to SearchText.rank(SearchText.fold(it.name), words) }
                         items.mapIndexedNotNull { i, item ->
                             val name = SearchText.rank(foldedNames.value[i], words)
-                            val cat = catRank[item.categoryId] ?: -1
+                            val cat = item.categoryIds.mapNotNull { catRank[it] }.filter { it >= 0 }.minOrNull() ?: -1
                             val country = if (foundCountries.isNotEmpty() && countries?.getOrNull(i) in foundCountries) 0 else -1
                             val place = listOf(name, cat, country).filter { it >= 0 }.minOrNull() ?: -1
                             if (place < 0) null else item to place * 2 + (if (name == place) 0 else 1)
@@ -240,7 +248,7 @@ fun BrowseScreen(
                     openCountry != null -> items.filterIndexed { i, _ -> countries?.getOrNull(i) == openCountry }
                     selected == FAV -> items.filter { favoriteKey(it) in favorites }
                     selected == RECENT -> recents.mapNotNull { byKey[it] }
-                    else -> items.filter { it.categoryId == selected }
+                    else -> items.filter { it.isIn(selected) }
                 }
             }
             val toggleFavorite: (Content) -> Unit = {
@@ -308,6 +316,7 @@ fun BrowseScreen(
                         color = TextDim,
                         fontSize = 14.sp,
                     )
+                    if (silent.isNotEmpty()) Text("⚠  " + S.accountSilent(silent.joinToString()), color = Danger, fontSize = 14.sp)
                     Spacer(Modifier.height(10.dp))
                     if (visible.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -336,7 +345,7 @@ fun BrowseScreen(
                     } else {
                         Box(Modifier.weight(1f)) {
                             PosterGrid(visible, favorites, selected + query, open, toggleFavorite, { focusedMovie = it }) { item ->
-                                item.url?.let { progress[it] }
+                                item.choices.firstNotNullOfOrNull { v -> v.url?.let { progress[it] } }
                             }
                         }
                         val movie = focusedMovie
@@ -468,10 +477,12 @@ private fun ChannelList(
                         modifier = Modifier.size(width = 48.dp, height = 32.dp),
                     )
                     Spacer(Modifier.width(12.dp))
-                    Text(
-                        channel.name, color = TextMain, fontSize = 16.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(channel.name, color = TextMain, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (channel.variants.isNotEmpty()) {
+                            Text(channel.accountNames.joinToString(" · "), color = Accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     if (favoriteKey(channel) in favorites) Text("★", color = Accent, fontSize = 20.sp)
                 }
             }
@@ -622,10 +633,11 @@ fun LivePreview(channel: Content?, modifier: Modifier, waitMs: Long = 900, small
 
     LaunchedEffect(channel?.url, active) {
         PreviewPlayer.stop()
-        val url = channel?.url ?: return@LaunchedEffect
+        val urls = channel?.choices?.mapNotNull { it.url }.orEmpty()
+        if (urls.isEmpty()) return@LaunchedEffect
         if (!active) return@LaunchedEffect
         delay(waitMs) // laisse défiler la liste sans ouvrir un flux par chaîne
-        PreviewPlayer.play(context, url)
+        PreviewPlayer.play(context, urls)
         delay(ChannelProblem.SLOW_MS)
         PreviewPlayer.checkSlow()
     }

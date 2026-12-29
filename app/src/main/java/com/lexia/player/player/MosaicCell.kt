@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.lexia.player.data.Variant
 import com.lexia.player.i18n.S
 
 /** Règles de la mosaïque. Rien d'Android ici : testé sur la JVM (src/test). */
@@ -28,14 +29,13 @@ object MosaicRules {
     }
 
     /**
-     * [others] : autres images à l'écran. [overLimit] : plus d'images que l'abonnement n'autorise de connexions, d'après le fournisseur.
+     * [others] : autres images à l'écran. On ne se fie pas au nombre d'écrans annoncé par le fournisseur (1.19.2) : seul un vrai refus compte.
      * Un refus ou une panne de décodeur ne met en cause le nombre d'images que si d'autres jouent déjà.
      */
-    fun reason(problem: ChannelProblem, errorCode: Int, others: Int, overLimit: Boolean): Reason = when {
+    fun reason(problem: ChannelProblem, errorCode: Int, others: Int): Reason = when {
         others == 0 -> Reason.CHANNEL
         problem == ChannelProblem.TOO_MANY || problem == ChannelProblem.BLOCKED -> Reason.CONNECTIONS
         errorCode in DECODER_ERRORS -> Reason.DEVICE
-        overLimit && problem != ChannelProblem.FORMAT && problem != ChannelProblem.PROTECTED -> Reason.CONNECTIONS
         else -> Reason.CHANNEL
     }
 
@@ -69,32 +69,44 @@ class MosaicCell(private val context: Context) {
         private set
 
     private val handler = Handler(Looper.getMainLooper())
-    private var url: String? = null
+    private var choices: List<Variant> = emptyList()
+    private var at = 0
+
+    /** Compte qui donne l'image, quand plusieurs sont réunis. */
+    val account: String? get() = choices.getOrNull(at)?.account
     private var count = 2
-    private var overLimit = false
     private var others: () -> Int = { 0 }
     private var heard = false
     private var wasReady = false
     private var retried = 0
-    private val slow = Runnable { if (player?.playbackState == Player.STATE_BUFFERING) show(ChannelProblem.SLOW, 0) }
+    private val slow = Runnable { if (player?.playbackState == Player.STATE_BUFFERING && !next()) show(ChannelProblem.SLOW, 0) }
     private val stable = Runnable { retried = 0 }
 
     val playing: Boolean get() = player != null && problem == null
 
-    /** [others] : nombre d'autres cases qui jouent, au moment d'une panne. */
-    fun start(url: String, count: Int, delayMs: Long, overLimit: Boolean, others: () -> Int) {
+    /** [choices] : la chaîne chez chaque compte, dans l'ordre où les essayer. [others] : nombre d'autres cases qui jouent, au moment d'une panne. */
+    fun start(choices: List<Variant>, count: Int, delayMs: Long, others: () -> Int) {
         stop()
-        this.url = url
+        this.choices = choices
+        at = 0
         this.count = count
-        this.overLimit = overLimit
         this.others = others
         retried = 0
         handler.postDelayed({ open() }, delayMs)
     }
 
     fun retry() {
-        val url = url ?: return
-        start(url, count, 0, overLimit, others)
+        if (choices.isNotEmpty()) start(choices, count, 0, others)
+    }
+
+    /** Le compte essayé refuse la chaîne : au suivant. */
+    private fun next(): Boolean {
+        if (wasReady || at + 1 >= choices.size) return false
+        at++
+        handler.removeCallbacksAndMessages(null)
+        release()
+        handler.post { open() }
+        return true
     }
 
     /** Le son suit la case sélectionnée : les autres ne décodent pas le leur. */
@@ -106,6 +118,7 @@ class MosaicCell(private val context: Context) {
     fun stop() {
         handler.removeCallbacksAndMessages(null)
         release()
+        choices = emptyList()
         problem = null
     }
 
@@ -116,7 +129,7 @@ class MosaicCell(private val context: Context) {
     }
 
     private fun open() {
-        val url = url ?: return
+        val url = choices.getOrNull(at)?.url ?: return
         release()
         wasReady = false
         try {
@@ -137,6 +150,7 @@ class MosaicCell(private val context: Context) {
     }
 
     private fun fail(what: ChannelProblem, errorCode: Int) {
+        if (next()) return
         handler.removeCallbacksAndMessages(null)
         val again = MosaicRules.retries(what, wasReady, retried)
         // Le lecteur en panne est libéré tout de suite : ses décodeurs et sa connexion servent aux autres.
@@ -150,7 +164,7 @@ class MosaicCell(private val context: Context) {
     }
 
     private fun show(what: ChannelProblem, errorCode: Int) {
-        problem = when (MosaicRules.reason(what, errorCode, others(), overLimit)) {
+        problem = when (MosaicRules.reason(what, errorCode, others())) {
             MosaicRules.Reason.CONNECTIONS -> CellProblem(S.mosaicLimit, S.mosaicLimitAction)
             MosaicRules.Reason.DEVICE -> CellProblem(S.mosaicDevice, S.mosaicDeviceAction)
             MosaicRules.Reason.CHANNEL -> what.info("").let { CellProblem(it.problem, it.action) }
@@ -164,6 +178,7 @@ class MosaicCell(private val context: Context) {
 
         override fun onTracksChanged(tracks: Tracks) {
             if (own === player && ChannelProblem.noReadableVideo(tracks)) {
+                if (next()) return
                 release()
                 show(ChannelProblem.FORMAT, 0)
             }

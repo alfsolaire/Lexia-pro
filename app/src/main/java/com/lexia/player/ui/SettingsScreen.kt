@@ -37,7 +37,7 @@ import com.lexia.player.i18n.S
 /** « ⚙ Réglages » : ce qui sert rarement, hors de l'accueil. */
 @Composable
 fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
-    val config = remember { prefs.load() }
+    val xtream = remember { (if (prefs.combined) prefs.accounts().map { it.config } else listOfNotNull(prefs.load())).any { it.mode == LoginConfig.MODE_XTREAM } }
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     var rewindSubtitles by remember { mutableStateOf(prefs.rewindSubtitles) }
     var sharing by remember { mutableStateOf(false) }
@@ -48,11 +48,11 @@ fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
     ) {
         Text("⚙ " + S.settingsTitle, color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         TvButton(S.settingsClose, onClose, Modifier.focusRequester(focus))
-        if (config?.mode == LoginConfig.MODE_XTREAM) {
+        if (xtream) {
             TvButton(S.liveFormat(if (liveFormat == "m3u8") "HLS (m3u8)" else "MPEG-TS"), {
                 liveFormat = if (liveFormat == "ts") "m3u8" else "ts"
                 prefs.liveFormat = liveFormat
-                Session.provider = Session.build(config, prefs)
+                Session.provider = Session.build(prefs)
             })
         }
         TvButton(S.rewindSubtitles(rewindSubtitles), {

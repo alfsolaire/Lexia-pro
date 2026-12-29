@@ -115,6 +115,8 @@ class GuideStore {
         private const val MAX_GUIDES = 3
 
         fun entries(guide: Map<String, List<EpgEntry>>, channel: Content): List<EpgEntry> =
-            channel.tvgId?.let { guide[Xmltv.normalize(it)] } ?: guide[Xmltv.normalize(channel.name)] ?: emptyList()
+            channel.tvgId?.let { guide[Xmltv.normalize(it)] }
+                ?: channel.variants.firstNotNullOfOrNull { v -> v.tvgId?.let { guide[Xmltv.normalize(it)] } }
+                ?: guide[Xmltv.normalize(channel.name)] ?: emptyList()
     }
 }

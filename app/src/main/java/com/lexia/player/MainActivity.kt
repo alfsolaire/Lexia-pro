@@ -102,6 +102,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = Prefs(this)
         Licensing.init(this)
+        // Option « comptes » perdue ou retrouvée depuis la dernière fois : la source est à refaire.
+        Licensing.has(Feature.ACCOUNTS).let { ok ->
+            if (ok != prefs.mergeAllowed) {
+                prefs.mergeAllowed = ok
+                Session.provider = null
+            }
+        }
         Parental.init(this)
         Charlie.init(this)
         Planner.init(this)
@@ -144,6 +151,9 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
 
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
+    /** « Tous mes comptes » : on choisit d'abord lequel corriger. */
+    fun editSource() { stack.add(if (prefs.combined) Screen.Accounts else Screen.Login(blank = false)) }
+
     fun reset(screen: Screen) {
         stack.clear()
         stack.add(screen)
@@ -183,7 +193,7 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
                     prefs,
                     onOpen = { stack.add(Screen.Browse(it)) },
                     onAccounts = { stack.add(Screen.Accounts) },
-                    onEditSource = { stack.add(Screen.Login(blank = false)) },
+                    onEditSource = { editSource() },
                     onGuide = { if (Licensing.ask(Feature.GUIDE)) stack.add(Screen.Guide()) },
                     onMosaic = { stack.add(Screen.Mosaic) },
                     onSettings = { stack.add(Screen.Settings) },
@@ -201,11 +211,11 @@ private fun App(prefs: Prefs, request: MaisonRequest?, onChannel: () -> Unit, on
                 is Screen.Browse -> BrowseScreen(
                     current.type, prefs, onPlay, first = current.first,
                     onOpenSeries = { stack.add(Screen.Series(it)) },
-                    onEditSource = { stack.add(Screen.Login(blank = false)) },
+                    onEditSource = { editSource() },
                 )
-                is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
-                is Screen.Guide -> GuideScreen(onPlay, current.plans) { stack.add(Screen.Login(blank = false)) }
-                Screen.Mosaic -> MosaicScreen(prefs, onPlay) { stack.add(Screen.Login(blank = false)) }
+                is Screen.Series -> SeriesScreen(current.series, prefs, onPlay) { editSource() }
+                is Screen.Guide -> GuideScreen(onPlay, current.plans) { editSource() }
+                Screen.Mosaic -> MosaicScreen(prefs, onPlay) { editSource() }
                 Screen.ParentalCode -> ParentalScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Settings -> SettingsScreen(prefs) { stack.removeAt(stack.lastIndex) }
                 Screen.Podcasts -> PodcastsScreen(prefs) { stack.add(Screen.PodcastDetail(it)) }

@@ -161,7 +161,7 @@ fun ParentalScreen(prefs: Prefs, onClose: () -> Unit) {
 
 @Composable
 private fun ParentalSettings(prefs: Prefs, onChange: () -> Unit, onClose: () -> Unit) {
-    val account = prefs.currentAccount?.id ?: "none"
+    val account = prefs.accountId
     var list by remember { mutableStateOf<List<Pair<ContentType, Category>>?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     val firstFocus = remember { FocusRequester() }
@@ -177,10 +177,9 @@ private fun ParentalSettings(prefs: Prefs, onChange: () -> Unit, onClose: () -> 
                 // Liste indisponible : les autres types restent réglables.
             }
         }
-        val locked = Parental.locked(account)
-        val allowed = Parental.allowed(account)
+        val choices = all.groupBy({ it.first }, { it.second }).mapValues { (type, list) -> Parental.choices(account, type, list) }
         // Catégories masquées en premier.
-        list = all.sortedBy { !AdultRules.categoryHidden(it.first, it.second, locked, allowed) }
+        list = all.sortedBy { !AdultRules.categoryHidden(it.first, it.second, choices.getValue(it.first).locked, choices.getValue(it.first).allowed) }
     }
     Row(Modifier.fillMaxSize().background(Bg).padding(horizontal = 56.dp, vertical = 30.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
@@ -210,11 +209,12 @@ private fun ParentalSettings(prefs: Prefs, onChange: () -> Unit, onClose: () -> 
             if (categories == null) {
                 Loading(S.loadingTitle(S.parentalTitle))
             } else {
-                val locked = remember(tick) { Parental.locked(account) }
-                val allowed = remember(tick) { Parental.allowed(account) }
+                val choices = remember(categories, tick) {
+                    categories.groupBy({ it.first }, { it.second }).mapValues { (type, list) -> Parental.choices(account, type, list) }
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(6.dp)) {
                     items(categories) { (type, category) ->
-                        val hidden = AdultRules.categoryHidden(type, category, locked, allowed)
+                        val hidden = AdultRules.categoryHidden(type, category, choices.getValue(type).locked, choices.getValue(type).allowed)
                         FocusCard(
                             onClick = {
                                 Parental.toggle(account, type, category)
