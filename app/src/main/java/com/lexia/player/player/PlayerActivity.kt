@@ -685,8 +685,9 @@ class PlayerActivity : ComponentActivity() {
         when {
             rec != null && !inTimeshift -> {
                 handler.removeCallbacks(startRecorder)
-                if (!rec.running && rec.bytesWritten.get() == 0L) {
-                    // L'enregistrement n'a pas démarré (pause très courte ou connexion refusée).
+                if (rec.bytesWritten.get() == 0L) {
+                    // Rien d'enregistré encore (pause de deux secondes, connexion en cours ou refusée) : le fichier
+                    // n'existe pas, le relire donnait une erreur. On revient au direct.
                     play(PlayQueue.index)
                     return
                 }
