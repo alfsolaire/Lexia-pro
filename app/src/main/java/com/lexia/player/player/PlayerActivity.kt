@@ -95,8 +95,10 @@ class PlayerActivity : ComponentActivity() {
     /** 1.20.0 : dernières minutes du direct, pour revenir en arrière (null : pas possible sur cette chaîne ou cet appareil). */
     private var liveBuffer: LiveBuffer? = null
 
-    /** Moment du [liveBuffer] où commence ce que le lecteur a ouvert. */
-    private var liveBaseMs = 0L
+    /** Relecture en cours : moment et place du [liveBuffer] où elle commence ; place à -1 : le lecteur est sur la connexion du direct. */
+    private var replayMs = 0L
+    private var replayAt = -1L
+    private val liveBaseMs: Long get() = if (replayAt >= 0) replayMs else liveBuffer?.liveStartMs ?: 0
 
     /** Avance normale du réseau sur l'image quand on regarde au direct. */
     private var liveLeadMs = 0L
@@ -377,6 +379,13 @@ class PlayerActivity : ComponentActivity() {
                     slowPending = true
                     handler.postDelayed(slowCheck, ChannelProblem.SLOW_MS)
                 }
+                if (state == Player.STATE_ENDED && replayAt >= 0) {
+                    // Une coupure de la chaîne au milieu de ce qu'on revoit : la suite est dans le fichier.
+                    liveBuffer?.afterCut(replayAt)?.let {
+                        openReplay(it)
+                        return
+                    }
+                }
                 if (state == Player.STATE_ENDED && inTimeshift) {
                     play(PlayQueue.index)
                     showOverlay(S.timeshiftEnded, 3500)
@@ -447,7 +456,8 @@ class PlayerActivity : ComponentActivity() {
         val chosen = choices.getOrNull(attempt) ?: return
         val url = chosen.url ?: return
         val item = items[i].copy(url = url)
-        stopTimeshift()
+        // Même chaîne rappelée (coupure, retour au direct) : ce qui est déjà gardé reste relisible.
+        stopTimeshift(keep = item.type == ContentType.LIVE && current?.url == url)
         rewindButton?.visibility = if (item.type == ContentType.LIVE) View.VISIBLE else View.GONE
         rewindSubtitles?.stop()
         subtitleMenu.hide()
@@ -675,6 +685,8 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         if (isLive && event.action == KeyEvent.ACTION_DOWN && ::playerView.isInitialized && !playerView.isControllerFullyVisible) {
+            // En différé, ▲ / ▼ font ce que dit l'écran : retour au direct, sans perdre ce qui est gardé. CH+ / CH- zappent.
+            if (inTimeshift && (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) return backToLive()
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> {
                     play(PlayQueue.index + 1)
@@ -702,7 +714,7 @@ class PlayerActivity : ComponentActivity() {
         val uri = Uri.parse(url)
         if (uri.scheme?.lowercase() !in setOf("http", "https") || url.contains(".m3u8", ignoreCase = true)) return null
         if (Util.inferContentType(uri) != C.CONTENT_TYPE_OTHER) return null
-        return LiveBuffer.create(cacheDir).also { liveBuffer = it }
+        return liveBuffer ?: LiveBuffer.create(cacheDir).also { liveBuffer = it }
     }
 
     /** Retard sur le direct, en millisecondes. */
@@ -783,10 +795,16 @@ class PlayerActivity : ComponentActivity() {
     private fun replayFrom(target: Long?) {
         rewindTarget = null
         handler.removeCallbacks(reconnect)
+        val buffer = liveBuffer ?: return
+        openReplay(buffer.locate(target ?: return) ?: return)
+    }
+
+    private fun openReplay(start: Pair<Long, Long>) {
         val p = player ?: return
         val buffer = liveBuffer ?: return
-        val (time, position) = buffer.locate(target ?: return) ?: return
-        liveBaseMs = time
+        val position = start.second
+        replayMs = start.first
+        replayAt = position
         pausedAt = 0
         p.setMediaSource(ProgressiveMediaSource.Factory { buffer.replay(position) }.createMediaSource(MediaItem.fromUri(current?.url.orEmpty())))
         p.prepare()
@@ -907,14 +925,16 @@ class PlayerActivity : ComponentActivity() {
     private fun speedLabel(speed: Float): String =
         if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')
 
-    private fun stopTimeshift() {
+    private fun stopTimeshift(keep: Boolean = false) {
         handler.removeCallbacks(startRecorder)
         handler.removeCallbacks(applyRewind)
         handler.removeCallbacks(reconnect)
         rewindTarget = null
-        liveBuffer?.release()
-        liveBuffer = null
-        liveBaseMs = 0
+        if (keep) liveBuffer?.hangUp() else {
+            liveBuffer?.release()
+            liveBuffer = null
+        }
+        replayAt = -1
         liveLeadMs = 0
         recorder?.delete()
         recorder = null

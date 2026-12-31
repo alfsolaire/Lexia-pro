@@ -15,10 +15,10 @@ import kotlin.concurrent.thread
 
 /**
  * Horloge d'un flux MPEG-TS : lit les repères de temps (PCR) au passage pour savoir à quel octet correspond quelle seconde.
- * Commence à zéro au premier repère. Testé sur la JVM (src/test).
+ * Commence à [startMs] au premier repère. Testé sur la JVM (src/test).
  */
-class TsClock {
-    var timeMs = 0L
+class TsClock(startMs: Long = 0) {
+    var timeMs = startMs
         private set
 
     /** Vrai dès qu'un repère a été lu : c'est bien du MPEG-TS, on peut y revenir en arrière. */
@@ -106,7 +106,9 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
     private val lock = Object()
     private val out = RandomAccessFile(file, "rw")
     private var written = 0L
-    private var historyStart = 0L
+
+    /** Reprises de la connexion : place dans le fichier et moment. Le lecteur ne peut pas enjamber une coupure d'une traite. */
+    private val cuts = ArrayDeque<LongArray>()
     private var readerAt = 0L
 
     /** Place demandée par [locate], gardée jusqu'à l'ouverture de la relecture ; -1 : aucune. */
@@ -120,7 +122,12 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
     private val times = ArrayDeque<LongArray>()
 
     /** Faux : pas de repères de temps (radio, autre format), on ne peut pas revenir en arrière. */
-    val canRewind: Boolean get() = synchronized(lock) { clock.started && times.isNotEmpty() }
+    val canRewind: Boolean get() = synchronized(lock) { times.isNotEmpty() }
+
+    /** Moment où commence la connexion en cours. */
+    var liveStartMs = 0L
+        private set
+        get() = synchronized(lock) { field }
 
     /** La chaîne arrive toujours. */
     val receiving: Boolean get() = synchronized(lock) { feed > 0 && !finished && !released }
@@ -131,11 +138,12 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
     /** Moment le plus ancien encore relisible. */
     val oldestMs: Long get() = synchronized(lock) { prune(); times.firstOrNull()?.get(0) ?: clock.timeMs }
 
-    private fun oldest() = maxOf(historyStart, written - capacity + margin)
+    private fun oldest() = maxOf(0, written - capacity + margin)
 
     private fun prune() {
         val limit = oldest()
         while (times.size > 1 && times.first()[1] < limit) times.removeFirst()
+        while (cuts.isNotEmpty() && cuts.first()[0] < limit) cuts.removeFirst()
     }
 
     /** Où reprendre pour revoir [timeMs] : temps exact et place dans le flux. */
@@ -145,6 +153,20 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
         // Réservé tout de suite : l'arrivée du direct ne doit pas effacer ce qu'on va relire.
         reserved = found[1]
         found[0] to found[1]
+    }
+
+    /** Ce qui suit la première coupure après [position], ou null : la relecture est arrivée au bout. */
+    fun afterCut(position: Long): Pair<Long, Long>? = synchronized(lock) {
+        val cut = cuts.firstOrNull { it[0] > position } ?: return null
+        reserved = cut[0]
+        cut[1] to cut[0]
+    }
+
+    /** Raccroche sans rien effacer : à faire avant de rappeler la chaîne (souvent une seule connexion permise). */
+    fun hangUp() = synchronized(lock) {
+        feed++
+        finished = true
+        lock.notifyAll()
     }
 
     /** Direct : ouvre la connexion comme d'habitude (mêmes erreurs), puis continue de la lire en arrière-plan. */
@@ -171,10 +193,10 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
                 throw InterruptedIOException()
             }
             mine = ++feed
-            // Reconnexion : ce qui précède n'est plus dans la continuité, on repart de zéro.
-            historyStart = written
-            times.clear()
-            clock = TsClock()
+            // Reconnexion : ce qui précède reste relisible, mais n'est plus dans la continuité.
+            liveStartMs = clock.timeMs
+            clock = TsClock(liveStartMs)
+            if (written > 0) cuts.addLast(longArrayOf(written, liveStartMs))
             finished = false
             failure = null
             from = written
@@ -248,6 +270,7 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
             address = dataSpec.uri
             var length = C.LENGTH_UNSET.toLong()
             if (network != null) {
+                hangUp()
                 val upstream = network.createDataSource()
                 try {
                     length = upstream.open(dataSpec)
@@ -279,6 +302,7 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
             synchronized(lock) {
                 while (true) {
                     if (released || reader != me) throw InterruptedIOException()
+                    if (network == null && cuts.any { it[0] > from && it[0] <= position }) return C.RESULT_END_OF_INPUT
                     if (written > position) break
                     if (finished) {
                         val e = failure
@@ -292,7 +316,8 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
                     }
                 }
                 val at = position % capacity
-                val n = minOf(length.toLong(), written - position, capacity - at).toInt()
+                val cut = if (network == null) cuts.firstOrNull { it[0] > position }?.get(0) ?: Long.MAX_VALUE else Long.MAX_VALUE
+                val n = minOf(minOf(length.toLong(), written - position, capacity - at), cut - position).toInt()
                 f.seek(at)
                 f.readFully(buffer, offset, n)
                 position += n
