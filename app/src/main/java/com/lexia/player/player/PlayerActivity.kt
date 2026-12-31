@@ -636,8 +636,15 @@ class PlayerActivity : ComponentActivity() {
                 }
                 KeyEvent.KEYCODE_MEDIA_REWIND -> return liveStep(-SEEK_STEP_MS)
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (hidden) return liveStep(-SEEK_STEP_MS)
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden && liveDelay() > LIVE_EDGE_MS) return liveStep(SEEK_STEP_MS)
-                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (liveBuffer == null && liveDelay() > LIVE_EDGE_MS) return backToLive()
+                // Déjà au direct : un ▶ de trop ouvrait les boutons, et ◀ ne reculait plus.
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden) {
+                    if (liveDelay() > LIVE_EDGE_MS) return liveStep(SEEK_STEP_MS)
+                    if (liveBuffer?.canRewind == true) return alreadyLive()
+                }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    if (liveBuffer == null && liveDelay() > LIVE_EDGE_MS) return backToLive()
+                    if (hidden && liveBuffer?.canRewind == true) return alreadyLive()
+                }
             }
         }
         // Podcasts : ◀ / ⏪ recule de 30 s, ▶ / ⏩ avance de 30 s, ▲ / ▼ change la vitesse.
@@ -731,13 +738,18 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private fun alreadyLive(): Boolean {
+        showOverlay(S.backToLive, 1500)
+        return true
+    }
+
     private fun backToLive(): Boolean {
         val p = player ?: return false
         val buffer = liveBuffer
         if (buffer != null && buffer.canRewind && buffer.receiving) {
             // La connexion est restée ouverte : on rattrape dans le fichier, sans rappeler le serveur.
             handler.removeCallbacks(applyRewind)
-            replayFrom(buffer.latestMs - maxOf(liveLeadMs, LIVE_EDGE_MS))
+            replayFrom(buffer.latestMs - maxOf(liveLeadMs, LIVE_RETURN_MS))
             inTimeshift = false
             timeshiftDelayMs = 0
         } else if (buffer == null && !inTimeshift && p.isCurrentMediaItemLive) {
@@ -796,7 +808,9 @@ class PlayerActivity : ComponentActivity() {
         rewindTarget = null
         handler.removeCallbacks(reconnect)
         val buffer = liveBuffer ?: return
-        openReplay(buffer.locate(target ?: return) ?: return)
+        val wanted = target ?: return
+        val now = liveBaseMs + (player?.currentPosition ?: 0)
+        openReplay(buffer.locate(wanted, if (wanted > now) now else Long.MIN_VALUE) ?: return)
     }
 
     private fun openReplay(start: Pair<Long, Long>) {
@@ -948,6 +962,9 @@ class PlayerActivity : ComponentActivity() {
         private val KEYS_ON_RELEASE = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_CAPTIONS)
         /** En dessous, on considère qu'on est au direct. */
         private const val LIVE_EDGE_MS = 3_000L
+
+        /** Retour au direct : assez de réserve pour repartir sans attendre le réseau. */
+        private const val LIVE_RETURN_MS = 5_000L
 
         /** Début d'une fenêtre HLS : elle avance sans cesse, s'y coller ferait décrocher. */
         private const val HLS_START_MS = 5_000L

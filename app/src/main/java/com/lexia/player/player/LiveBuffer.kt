@@ -15,9 +15,10 @@ import kotlin.concurrent.thread
 
 /**
  * Horloge d'un flux MPEG-TS : lit les repères de temps (PCR) au passage pour savoir à quel octet correspond quelle seconde.
- * Commence à [startMs] au premier repère. Testé sur la JVM (src/test).
+ * Commence à [startMs] au premier repère. Signale aussi à [onKey] où commence chaque image complète : seule une telle image
+ * s'affiche tout de suite, les suivantes ne décrivent que ce qui change. Testé sur la JVM (src/test).
  */
-class TsClock(startMs: Long = 0) {
+class TsClock(startMs: Long = 0, private val onKey: (Long, Long) -> Unit = { _, _ -> }) {
     var timeMs = startMs
         private set
 
@@ -28,8 +29,14 @@ class TsClock(startMs: Long = 0) {
     private var last = 0L
     private var lastWall = 0L
     private var synced = false
-    private val head = ByteArray(HEAD)
+    private val packet = ByteArray(PACKET)
     private var inPacket = 0
+
+    /** Table des matières du flux (PAT puis PMT), sans laquelle le lecteur ne reconnaît pas l'image : on repart d'elle. */
+    private var patAt = -1L
+    private var pmtPid = -1
+    private var tablesAt = -1L
+    private var tablesMs = 0L
 
     /** [position] : place dans le flux du premier des [length] octets. [onTime] reçoit chaque repère : temps, début du paquet. */
     fun feed(data: ByteArray, length: Int, position: Long, wallMs: Long, onTime: (Long, Long) -> Unit) {
@@ -47,15 +54,14 @@ class TsClock(startMs: Long = 0) {
             }
             val start = position + i - inPacket
             val n = minOf(PACKET - inPacket, length - i)
-            for (k in 0 until n) {
-                if (inPacket + k >= HEAD) break
-                head[inPacket + k] = data[i + k]
-            }
-            val before = inPacket
+            System.arraycopy(data, i, packet, inPacket, n)
             inPacket += n
             i += n
-            if (before < HEAD && inPacket >= HEAD) read(start, wallMs, onTime)
-            if (inPacket == PACKET) inPacket = 0
+            if (inPacket == PACKET) {
+                inPacket = 0
+                readTime(start, wallMs, onTime)
+                readKey(start)
+            }
         }
     }
 
@@ -68,9 +74,48 @@ class TsClock(startMs: Long = 0) {
         return -1
     }
 
-    private fun b(i: Int) = head[i].toLong() and 0xFF
+    private fun b(i: Int) = packet[i].toLong() and 0xFF
+    private fun n(i: Int) = packet[i].toInt() and 0xFF
 
-    private fun read(start: Long, wallMs: Long, onTime: (Long, Long) -> Unit) {
+    private fun readKey(start: Long) {
+        val from = ((n(1) and 0x1F) shl 8) or n(2)
+        val extra = n(3) and 0x20 != 0
+        val at = if (extra) 5 + n(4) else 4
+        if (n(1) and 0x40 == 0 || n(3) and 0x10 == 0) return
+        if (from == 0) {
+            // PAT : le premier programme dit où est la PMT.
+            val table = at + 1 + (if (at < PACKET) n(at) else return)
+            if (table + 12 > PACKET) return
+            patAt = start
+            pmtPid = ((n(table + 10) and 0x1F) shl 8) or n(table + 11)
+            return
+        }
+        if (from == pmtPid) {
+            if (patAt >= 0) {
+                tablesAt = patAt
+                tablesMs = timeMs
+            }
+            return
+        }
+        if (!started || at + 9 > PACKET) return
+        val video = n(at) == 0 && n(at + 1) == 0 && n(at + 2) == 1 && n(at + 3) in 0xE0..0xEF
+        if (!video) return
+        val flagged = extra && n(4) > 0 && n(5) and 0x40 != 0
+        if (!flagged && !startsPicture(at + 9 + n(at + 8))) return
+        onKey(timeMs, if (tablesAt >= 0 && timeMs - tablesMs < 1_500) tablesAt else start)
+    }
+
+    /** Chaînes qui ne signalent pas leurs images complètes : elles les font précéder de leurs réglages (MPEG-2, H.264, HEVC). */
+    private fun startsPicture(from: Int): Boolean {
+        for (i in from until PACKET - 3) {
+            if (n(i) != 0 || n(i + 1) != 0 || n(i + 2) != 1) continue
+            val type = n(i + 3)
+            if (type == 0xB3 || type == 0x40 || type == 0x42 || (type < 0x80 && type and 0x1F == 7)) return true
+        }
+        return false
+    }
+
+    private fun readTime(start: Long, wallMs: Long, onTime: (Long, Long) -> Unit) {
         if (b(3) and 0x20 == 0L || b(4) < 7 || b(5) and 0x10 == 0L) return
         val from = (((b(1) and 0x1F) shl 8) or b(2)).toInt()
         val base = (b(6) shl 25) or (b(7) shl 17) or (b(8) shl 9) or (b(9) shl 1) or (b(10) shr 7)
@@ -91,7 +136,6 @@ class TsClock(startMs: Long = 0) {
 
     private companion object {
         const val PACKET = 188
-        const val HEAD = 11
         const val SYNC: Byte = 0x47
         const val MAX_STEP = 5L * 90_000
     }
@@ -118,8 +162,13 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
     private var finished = false
     private var failure: IOException? = null
     private var released = false
-    private var clock = TsClock()
     private val times = ArrayDeque<LongArray>()
+
+    /** Images complètes : moment, et place d'où repartir pour les afficher aussitôt. */
+    private val keys = ArrayDeque<LongArray>()
+    private var clock = newClock(0)
+
+    private fun newClock(startMs: Long) = TsClock(startMs) { time, position -> keys.addLast(longArrayOf(time, position)) }
 
     /** Faux : pas de repères de temps (radio, autre format), on ne peut pas revenir en arrière. */
     val canRewind: Boolean get() = synchronized(lock) { times.isNotEmpty() }
@@ -143,13 +192,19 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
     private fun prune() {
         val limit = oldest()
         while (times.size > 1 && times.first()[1] < limit) times.removeFirst()
+        while (keys.isNotEmpty() && keys.first()[1] < limit) keys.removeFirst()
         while (cuts.isNotEmpty() && cuts.first()[0] < limit) cuts.removeFirst()
     }
 
-    /** Où reprendre pour revoir [timeMs] : temps exact et place dans le flux. */
-    fun locate(timeMs: Long): Pair<Long, Long>? = synchronized(lock) {
+    /**
+     * Où reprendre pour revoir [timeMs] : temps exact et place dans le flux. De préférence sur une image complète, sinon l'écran
+     * resterait figé jusqu'à la suivante. [afterMs] : en avançant, ne jamais retomber avant ce moment.
+     */
+    fun locate(timeMs: Long, afterMs: Long = Long.MIN_VALUE): Pair<Long, Long>? = synchronized(lock) {
         prune()
-        val found = times.lastOrNull { it[0] <= timeMs } ?: times.firstOrNull() ?: return null
+        val found = keys.lastOrNull { it[0] <= timeMs && timeMs - it[0] <= MAX_KEY_GAP }?.takeIf { it[0] > afterMs }
+            ?: keys.firstOrNull { it[0] > maxOf(timeMs, afterMs) && it[0] - timeMs <= MAX_KEY_GAP }?.takeIf { clock.timeMs - it[0] >= MIN_AHEAD }
+            ?: times.lastOrNull { it[0] <= timeMs } ?: times.firstOrNull() ?: return null
         // Réservé tout de suite : l'arrivée du direct ne doit pas effacer ce qu'on va relire.
         reserved = found[1]
         found[0] to found[1]
@@ -195,7 +250,7 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
             mine = ++feed
             // Reconnexion : ce qui précède reste relisible, mais n'est plus dans la continuité.
             liveStartMs = clock.timeMs
-            clock = TsClock(liveStartMs)
+            clock = newClock(liveStartMs)
             if (written > 0) cuts.addLast(longArrayOf(written, liveStartMs))
             finished = false
             failure = null
@@ -344,6 +399,12 @@ class LiveBuffer(private val file: File, private val capacity: Long, private val
     companion object {
         private const val MARGIN = 4L * 1024 * 1024
         private const val INDEX_MS = 250L
+
+        /** Au-delà, on préfère le moment demandé à l'image complète la plus proche. */
+        private const val MAX_KEY_GAP = 12_000L
+
+        /** Il faut cette avance pour que la lecture démarre sans attendre. */
+        private const val MIN_AHEAD = 3_000L
         private const val MAX_BYTES = 1536L * 1024 * 1024
         private const val MIN_BYTES = 100L * 1024 * 1024
 
