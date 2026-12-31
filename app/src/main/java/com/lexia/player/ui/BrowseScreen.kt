@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.view.ViewGroup
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.clip
@@ -382,6 +384,16 @@ private fun CategoryPanel(
     val state = remember { LazyListState() }
     val openedFocus = remember { FocusRequester() }
     var opened by remember { mutableStateOf<String?>(null) }
+    var options by remember { mutableStateOf(false) }
+    val optionsFocus = remember { FocusRequester() }
+    if (options) {
+        ListOptionsDialog(
+            sortAlpha = sortAlpha,
+            onToggleSort = onToggleSort,
+            onOrganize = { options = false; onOrganize() },
+            onClose = { options = false; runCatching { optionsFocus.requestFocus() } },
+        )
+    }
     LaunchedEffect(opened, categories) {
         val index = opened?.let { id -> categories.indexOfFirst { it.id == id } } ?: -1
         if (index >= 0 && query.isEmpty()) {
@@ -392,24 +404,21 @@ private fun CategoryPanel(
         }
     }
     Column(Modifier.width(270.dp).fillMaxHeight().background(Panel).padding(16.dp)) {
-        Text(title, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        // 1.19.4 : tri, organisation et aide dans un petit menu ⋯, pour laisser la place aux listes.
+        // Il est à côté du titre et non de la recherche : « Suivant » du clavier doit filer à droite, vers les chaînes.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title, color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            FocusCard(onClick = { options = true }, focusScale = 1.02f, modifier = Modifier.focusRequester(optionsFocus)) {
+                Text("⋯", color = TextMain, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp))
+            }
+        }
         Spacer(Modifier.height(8.dp))
         TvSearchField(query, onQuery, S.search) {
             focusManager.moveFocus(FocusDirection.Right) || focusManager.moveFocus(FocusDirection.Down)
         }
-        Spacer(Modifier.height(8.dp))
-        FocusCard(onClick = onToggleSort, focusScale = 1.02f, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (sortAlpha) S.sortAlpha else S.sortServer,
-                color = TextDim, fontSize = 14.sp,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        FocusCard(onClick = onOrganize, focusScale = 1.02f, modifier = Modifier.fillMaxWidth()) {
-            Text("★ " + S.organize, color = TextDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-        }
-        Text(S.pinHint, color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(4.dp))
         LazyColumn(
             state = state,
@@ -442,6 +451,31 @@ private fun CategoryPanel(
         }
     }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+}
+
+/** Menu ⋯ des listes : tri, « Organiser mes listes » et rappel du geste favori. */
+@Composable
+private fun ListOptionsDialog(sortAlpha: Boolean, onToggleSort: () -> Unit, onOrganize: () -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.width(420.dp).background(Panel, RoundedCornerShape(16.dp)).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(S.listOptions, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            FocusCard(onClick = onToggleSort, focusScale = 1.02f, modifier = Modifier.fillMaxWidth().focusRequester(focus)) {
+                Text(
+                    if (sortAlpha) S.sortAlpha else S.sortServer,
+                    color = TextMain, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+            FocusCard(onClick = onOrganize, focusScale = 1.02f, modifier = Modifier.fillMaxWidth()) {
+                Text("★ " + S.organize, color = TextMain, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+            Text(S.pinHint, color = TextDim, fontSize = 14.sp)
+        }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    }
 }
 
 @Composable

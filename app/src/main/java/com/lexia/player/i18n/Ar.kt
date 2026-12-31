@@ -97,6 +97,7 @@ object Ar : Strings {
     override fun planSoon(time: String) = "بعد دقيقتين، في $time"
     override fun planTuneAt(time: String) = "تتغير القناة في $time"
     override val organize = "تنظيم قوائمي"
+    override val listOptions = "خيارات القوائم"
     override val myLists = "قوائمي أولاً"
     override val myListsEmpty = "حدّد قوائم على الجانب الآخر لتظهر أولاً."
     override val organizeOrderHint = "OK: نقل   ·   ضغطة طويلة على OK أو ☰: إزالة"

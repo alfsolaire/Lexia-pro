@@ -97,6 +97,7 @@ object De : Strings {
     override fun planSoon(time: String) = "In 2 Minuten, um $time"
     override fun planTuneAt(time: String) = "Umschalten um $time"
     override val organize = "Meine Listen ordnen"
+    override val listOptions = "Listenoptionen"
     override val myLists = "Meine Listen zuerst"
     override val myListsEmpty = "Hake rechts Listen an: Sie stehen dann ganz oben."
     override val organizeOrderHint = "OK: verschieben   ·   OK lang oder ☰: entfernen"

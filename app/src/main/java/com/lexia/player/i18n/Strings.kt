@@ -96,6 +96,7 @@ interface Strings {
     fun planSoon(time: String): String
     fun planTuneAt(time: String): String
     val organize: String
+    val listOptions: String
     val streamInfo: String
     val infoPicture: String
     val infoFps: String
