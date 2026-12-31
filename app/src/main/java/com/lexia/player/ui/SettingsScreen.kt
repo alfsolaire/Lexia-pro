@@ -40,6 +40,7 @@ fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
     val xtream = remember { (if (prefs.combined) prefs.accounts().map { it.config } else listOfNotNull(prefs.load())).any { it.mode == LoginConfig.MODE_XTREAM } }
     var liveFormat by remember { mutableStateOf(prefs.liveFormat) }
     var rewindSubtitles by remember { mutableStateOf(prefs.rewindSubtitles) }
+    var liveRewind by remember { mutableStateOf(prefs.liveRewind) }
     var sharing by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     Column(
@@ -55,6 +56,10 @@ fun SettingsScreen(prefs: Prefs, onClose: () -> Unit) {
                 Session.provider = Session.build(prefs)
             })
         }
+        TvButton(S.rewindLiveSetting(liveRewind), {
+            liveRewind = !liveRewind
+            prefs.liveRewind = liveRewind
+        })
         TvButton(S.rewindSubtitles(rewindSubtitles), {
             rewindSubtitles = !rewindSubtitles
             prefs.rewindSubtitles = rewindSubtitles

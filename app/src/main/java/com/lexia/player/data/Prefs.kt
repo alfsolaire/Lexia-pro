@@ -141,6 +141,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("rewind_subtitles", true)
         set(value) = sp.edit().putBoolean("rewind_subtitles", value).apply()
 
+    /** Garder les dernières minutes des chaînes sur l'appareil, pour revenir en arrière en direct. */
+    var liveRewind: Boolean
+        get() = sp.getBoolean("live_rewind", true)
+        set(value) = sp.edit().putBoolean("live_rewind", value).apply()
+
     // ---------- Favoris et historique (par compte) ----------
 
     fun favorites(): Set<String> = sp.getStringSet("fav:$accountId", emptySet())?.toSet() ?: emptySet()

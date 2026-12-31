@@ -25,15 +25,18 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.lexia.player.data.Http
 
+@OptIn(UnstableApi::class)
+fun httpFactory(transfer: TransferListener? = null): DefaultHttpDataSource.Factory = DefaultHttpDataSource.Factory()
+    .setUserAgent(Http.USER_AGENT)
+    .setAllowCrossProtocolRedirects(true)
+    .setConnectTimeoutMs(15_000)
+    .setReadTimeoutMs(30_000)
+    .setTransferListener(transfer)
+
 /** Réseau, formats et sauts communs à tous les lecteurs. */
 @OptIn(UnstableApi::class)
 private fun playerBuilder(context: Context, transfer: TransferListener? = null): ExoPlayer.Builder {
-    val http = DefaultHttpDataSource.Factory()
-        .setUserAgent(Http.USER_AGENT)
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(15_000)
-        .setReadTimeoutMs(30_000)
-        .setTransferListener(transfer)
+    val http = httpFactory(transfer)
     return ExoPlayer.Builder(context)
         .setMediaSourceFactory(SafeMediaSourceFactory(DefaultDataSource.Factory(context, http)))
         .setSeekBackIncrementMs(SEEK_STEP_MS)

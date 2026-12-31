@@ -166,6 +166,10 @@ interface Strings {
     val settingsClose: String
     fun rewindSubtitles(on: Boolean): String
     val rewindSubtitlesShown: String
+    val rewindLive: String
+    fun rewindLiveSetting(on: Boolean): String
+    val rewindUnavailable: String
+    val rewindStart: String
     val shareApp: String
     val shareScan: String
     fun charlieWalks(on: Boolean): String

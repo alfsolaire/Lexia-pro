@@ -32,7 +32,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.Util
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -89,6 +91,25 @@ class PlayerActivity : ComponentActivity() {
     private var rewindSubtitles: RewindSubtitles? = null
     private var inTimeshift = false
     private var timeshiftDelayMs = 0L
+
+    /** 1.20.0 : dernières minutes du direct, pour revenir en arrière (null : pas possible sur cette chaîne ou cet appareil). */
+    private var liveBuffer: LiveBuffer? = null
+
+    /** Moment du [liveBuffer] où commence ce que le lecteur a ouvert. */
+    private var liveBaseMs = 0L
+
+    /** Avance normale du réseau sur l'image quand on regarde au direct. */
+    private var liveLeadMs = 0L
+    private var rewindTarget: Long? = null
+    private var rewindButton: View? = null
+    private val reconnect = Runnable {
+        lastLiveRetry = System.currentTimeMillis()
+        showOverlay(S.reconnecting, 3000)
+        retrying = true
+        play(PlayQueue.index)
+        retrying = false
+    }
+    private val applyRewind = Runnable { replayFrom(rewindTarget) }
     private val startRecorder = Runnable { recorder?.start() }
     private val handler = Handler(Looper.getMainLooper())
     private val hideOverlay = Runnable { overlay.visibility = View.GONE }
@@ -174,6 +195,7 @@ class PlayerActivity : ComponentActivity() {
         // Ajoutés à gauche de la barre : ⓘ d'abord, puis ⧉ à sa droite.
         addBarButton("⧉", S.copyAddress, 0) { showAddress(true) }
         addBarButton("ⓘ", S.streamInfo, 0) { showInfo(infoPanel.visibility != View.VISIBLE) }
+        rewindButton = addBarButton("⏪", S.rewindLive, 0) { liveStep(-SEEK_STEP_MS) }?.apply { visibility = View.GONE }
         // Visible seulement si la vidéo a des sous-titres (voir onTracksChanged).
         subtitleButton = addBarButton("💬", S.subtitles, 0) { showSubtitles() }?.apply { visibility = View.GONE }
         val root = FrameLayout(this)
@@ -360,6 +382,11 @@ class PlayerActivity : ComponentActivity() {
                     showOverlay(S.timeshiftEnded, 3500)
                     return
                 }
+                if (state == Player.STATE_ENDED && isLive && liveBuffer != null) {
+                    // Le serveur a raccroché : l'image resterait figée. Jamais deux appels à moins de 5 s.
+                    handler.postDelayed(reconnect, (lastLiveRetry + 5_000 - System.currentTimeMillis()).coerceIn(0, 5_000))
+                    return
+                }
                 if (state != Player.STATE_ENDED || isLive) return
                 current?.let { c ->
                     c.choices.forEach { v -> v.url?.let(prefs::clearResume) }
@@ -371,6 +398,7 @@ class PlayerActivity : ComponentActivity() {
             }
         })
         exo.playWhenReady = true
+        LiveBuffer.clean(cacheDir)
         player = exo
         rewindSubtitles = RewindSubtitles(exo) { prefs.rewindSubtitles }
         playerView.player = exo
@@ -420,6 +448,7 @@ class PlayerActivity : ComponentActivity() {
         val url = chosen.url ?: return
         val item = items[i].copy(url = url)
         stopTimeshift()
+        rewindButton?.visibility = if (item.type == ContentType.LIVE) View.VISIBLE else View.GONE
         rewindSubtitles?.stop()
         subtitleMenu.hide()
         // La piste choisie appartient à la vidéo précédente ; la langue choisie, elle, reste.
@@ -441,7 +470,14 @@ class PlayerActivity : ComponentActivity() {
         val savedAt = if (item.type == ContentType.LIVE) null else choices.firstNotNullOfOrNull { v -> v.url?.let(prefs::resumePosition) }
         val resumeAt = savedAt?.takeIf { Licensing.has(Feature.RESUME) }
         player?.run {
-            if (resumeAt != null) setMediaItem(mediaItemFor(url), resumeAt) else setMediaItem(mediaItemFor(url))
+            val buffer = if (item.type == ContentType.LIVE) openLiveBuffer(url) else null
+            when {
+                buffer != null -> setMediaSource(
+                    ProgressiveMediaSource.Factory { buffer.live(httpFactory(streamInfo)) }.createMediaSource(mediaItemFor(url)),
+                )
+                resumeAt != null -> setMediaItem(mediaItemFor(url), resumeAt)
+                else -> setMediaItem(mediaItemFor(url))
+            }
             prepare()
             play()
         }
@@ -577,9 +613,22 @@ class PlayerActivity : ComponentActivity() {
         }
         // En direct, haut/bas (ou CH+/CH-) changent de chaîne quand les commandes sont masquées.
         if (inTimeshift && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
-            play(PlayQueue.index)
-            showOverlay(S.backToLive, 2500)
-            return true
+            return backToLive()
+        }
+        // En direct : ◀ / ⏪ recule de 10 s, ▶ avance de 10 s quand on est en différé.
+        if (isLive && !errorShown && event.action == KeyEvent.ACTION_DOWN && ::playerView.isInitialized) {
+            val hidden = !playerView.isControllerFullyVisible
+            when (event.keyCode) {
+                // Sans passer par PlayerView, qui ouvrirait ses boutons : ils gêneraient ◀ et ▶.
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (hidden && event.repeatCount == 0) {
+                    player?.let { it.playWhenReady = !it.playWhenReady }
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> return liveStep(-SEEK_STEP_MS)
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (hidden) return liveStep(-SEEK_STEP_MS)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden && liveDelay() > LIVE_EDGE_MS) return liveStep(SEEK_STEP_MS)
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (liveBuffer == null && liveDelay() > LIVE_EDGE_MS) return backToLive()
+            }
         }
         // Podcasts : ◀ / ⏪ recule de 30 s, ▶ / ⏩ avance de 30 s, ▲ / ▼ change la vitesse.
         if (isPodcast && event.action == KeyEvent.ACTION_DOWN && ::playerView.isInitialized && !playerView.isControllerFullyVisible) {
@@ -647,6 +696,103 @@ class PlayerActivity : ComponentActivity() {
         return false
     }
 
+    /** Garde les dernières minutes de la chaîne, si l'appareil a la place et si le format s'y prête. */
+    private fun openLiveBuffer(url: String): LiveBuffer? {
+        if (!prefs.liveRewind || !Licensing.has(Feature.LIVE_PAUSE)) return null
+        val uri = Uri.parse(url)
+        if (uri.scheme?.lowercase() !in setOf("http", "https") || url.contains(".m3u8", ignoreCase = true)) return null
+        if (Util.inferContentType(uri) != C.CONTENT_TYPE_OTHER) return null
+        return LiveBuffer.create(cacheDir).also { liveBuffer = it }
+    }
+
+    /** Retard sur le direct, en millisecondes. */
+    private fun liveDelay(): Long {
+        val p = player ?: return 0
+        val buffer = liveBuffer
+        return when {
+            buffer != null && !buffer.canRewind -> timeshiftDelayMs
+            buffer != null -> if (!inTimeshift && pausedAt == 0L) 0 else buffer.latestMs - liveLeadMs - (rewindTarget ?: (liveBaseMs + p.currentPosition))
+            inTimeshift -> timeshiftDelayMs
+            p.isCurrentMediaItemLive && p.isCurrentMediaItemSeekable ->
+                p.currentTimeline.getWindow(p.currentMediaItemIndex, Timeline.Window()).defaultPositionMs - p.currentPosition
+            else -> 0
+        }
+    }
+
+    private fun backToLive(): Boolean {
+        val p = player ?: return false
+        val buffer = liveBuffer
+        if (buffer != null && buffer.canRewind && buffer.receiving) {
+            // La connexion est restée ouverte : on rattrape dans le fichier, sans rappeler le serveur.
+            handler.removeCallbacks(applyRewind)
+            replayFrom(buffer.latestMs - maxOf(liveLeadMs, LIVE_EDGE_MS))
+            inTimeshift = false
+            timeshiftDelayMs = 0
+        } else if (buffer == null && !inTimeshift && p.isCurrentMediaItemLive) {
+            p.seekToDefaultPosition()
+            p.play()
+        } else {
+            play(PlayQueue.index)
+        }
+        showOverlay(S.backToLive, 2500)
+        return true
+    }
+
+    /** ◀ / ▶ en direct. Plusieurs appuis rapprochés s'additionnent avant de déplacer l'image. */
+    private fun liveStep(stepMs: Long): Boolean {
+        val p = player ?: return false
+        if (!Licensing.has(Feature.LIVE_PAUSE)) {
+            showOverlay(S.premiumOnly(S.rewindLive), 3000)
+            return true
+        }
+        val buffer = liveBuffer
+        if (buffer == null || !buffer.canRewind) {
+            // HLS : la chaîne garde elle-même un peu de passé, plus ou moins long.
+            if (buffer != null || inTimeshift || !p.isCurrentMediaItemLive || !p.isCurrentMediaItemSeekable) {
+                showOverlay(S.rewindUnavailable, 3000)
+                return true
+            }
+            if (stepMs < 0 && p.currentPosition <= HLS_START_MS + 1_000) {
+                showOverlay(S.rewindStart, 3000)
+                return true
+            }
+            if (stepMs > 0 && liveDelay() - stepMs < LIVE_EDGE_MS) return backToLive()
+            val target = maxOf(HLS_START_MS, p.currentPosition + stepMs)
+            val delay = liveDelay() + p.currentPosition - target
+            p.seekTo(target)
+            p.play()
+            showOverlay(S.timeshiftDelay(formatTime(maxOf(0, delay))), 3000)
+            return true
+        }
+        val now = liveBaseMs + p.currentPosition
+        if (!inTimeshift && pausedAt == 0L && rewindTarget == null) liveLeadMs = maxOf(0, buffer.latestMs - now)
+        val oldest = buffer.oldestMs
+        val wanted = (rewindTarget ?: now) + stepMs
+        val target = maxOf(oldest, wanted)
+        val delay = buffer.latestMs - liveLeadMs - target
+        if (stepMs > 0 && delay < LIVE_EDGE_MS) return backToLive()
+        rewindTarget = target
+        inTimeshift = true
+        val text = S.timeshiftDelay(formatTime(maxOf(0, delay)))
+        showOverlay(if (wanted < oldest) S.rewindStart + "\n" + text else text, 4000)
+        handler.removeCallbacks(applyRewind)
+        handler.postDelayed(applyRewind, REWIND_WAIT_MS)
+        return true
+    }
+
+    private fun replayFrom(target: Long?) {
+        rewindTarget = null
+        handler.removeCallbacks(reconnect)
+        val p = player ?: return
+        val buffer = liveBuffer ?: return
+        val (time, position) = buffer.locate(target ?: return) ?: return
+        liveBaseMs = time
+        pausedAt = 0
+        p.setMediaSource(ProgressiveMediaSource.Factory { buffer.replay(position) }.createMediaSource(MediaItem.fromUri(current?.url.orEmpty())))
+        p.prepare()
+        p.play()
+    }
+
     /**
      * Pause du direct. Pour un flux MPEG-TS, la chaîne est enregistrée sur l'appareil pendant la pause
      * puis relue en différé. Pour un flux HLS, on s'appuie sur la mémoire tampon du lecteur.
@@ -659,6 +805,12 @@ class PlayerActivity : ComponentActivity() {
             if (!Licensing.has(Feature.LIVE_PAUSE)) {
                 // Gratuit : l'image se fige, puis on revient au direct.
                 showOverlay(S.paused + "\n" + S.premiumOnly(S.featureName(Feature.LIVE_PAUSE.id)), 600_000)
+                return
+            }
+            liveBuffer?.let { buffer ->
+                // La chaîne continue d'arriver dans le fichier : rien à couper ni à rouvrir.
+                if (!inTimeshift) liveLeadMs = maxOf(0, buffer.latestMs - liveBaseMs - p.currentPosition)
+                showOverlay(S.paused, 600_000)
                 return
             }
             if (!inTimeshift && recorder == null && !url.contains(".m3u8", ignoreCase = true)) {
@@ -683,6 +835,11 @@ class PlayerActivity : ComponentActivity() {
         }
         val rec = recorder
         when {
+            liveBuffer != null -> {
+                timeshiftDelayMs += pausedFor
+                inTimeshift = true
+                showOverlay(S.timeshiftDelay(formatTime(maxOf(0, liveDelay()))), 5000)
+            }
             rec != null && !inTimeshift -> {
                 handler.removeCallbacks(startRecorder)
                 if (rec.bytesWritten.get() == 0L) {
@@ -752,6 +909,13 @@ class PlayerActivity : ComponentActivity() {
 
     private fun stopTimeshift() {
         handler.removeCallbacks(startRecorder)
+        handler.removeCallbacks(applyRewind)
+        handler.removeCallbacks(reconnect)
+        rewindTarget = null
+        liveBuffer?.release()
+        liveBuffer = null
+        liveBaseMs = 0
+        liveLeadMs = 0
         recorder?.delete()
         recorder = null
         inTimeshift = false
@@ -762,6 +926,12 @@ class PlayerActivity : ComponentActivity() {
         /** Traitées au relâchement (☰, Info, Retour). */
         private const val ADDRESS_MS = 60_000L
         private val KEYS_ON_RELEASE = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_CAPTIONS)
+        /** En dessous, on considère qu'on est au direct. */
+        private const val LIVE_EDGE_MS = 3_000L
+
+        /** Début d'une fenêtre HLS : elle avance sans cesse, s'y coller ferait décrocher. */
+        private const val HLS_START_MS = 5_000L
+        private const val REWIND_WAIT_MS = 450L
         private const val PODCAST_STEP_MS = 30_000L
         private const val MAX_TIMESHIFT_BYTES = 2L * 1024 * 1024 * 1024
         private const val SAVE_INTERVAL_MS = 15_000L
