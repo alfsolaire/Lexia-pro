@@ -67,6 +67,9 @@ interface Strings {
     val recentlyWatched: String
     val all: String
     val favorites: String
+    fun touchHint(preview: Boolean): String
+    val touchMosaic: String
+    val touchRetry: String
     fun itemsHint(count: Int): String
     val noFavorites: String
     val nothingRecent: String

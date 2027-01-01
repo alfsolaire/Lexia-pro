@@ -233,6 +233,8 @@ private fun MosaicGrid(
                             when {
                                 channel == null -> choosing = i
                                 cell.problem != null -> cell.retry()
+                                // Au doigt : le premier appui donne le son, le suivant ouvre en grand.
+                                i != selected -> selected = i
                                 else -> {
                                     // Toutes les connexions sont rendues avant le plein écran.
                                     cells.forEach { it.stop() }
@@ -245,7 +247,7 @@ private fun MosaicGrid(
                 }
             }
         }
-        Text(S.mosaicHint, color = TextDim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+        Text(if (rememberTouch()) S.touchMosaic else S.mosaicHint, color = TextDim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
     }
     LaunchedEffect(Unit) { runCatching { focus[selected.coerceAtMost(plan.count - 1)].requestFocus() } }
     choosing?.let { index ->

@@ -1,10 +1,14 @@
 package com.lexia.player.ui
 
+import android.content.Context
+import android.content.pm.PackageManager
 import com.lexia.player.i18n.S
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +26,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +49,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -77,11 +89,15 @@ fun FocusCard(
     focusScale: Float = 1.05f,
     shape: Shape = RoundedCornerShape(10.dp),
     focusBorder: Dp = 2.dp,
+    /** Au doigt : le premier appui sélectionne ([onFocus] : aperçu, programme, fiche), le suivant ouvre. */
+    touchSelects: Boolean = false,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     // Appui long sur OK = touche ☰ (absente de certaines télécommandes, et que personne ne devine).
     var longOk by remember { mutableStateOf(false) }
+    val byTouch = remember { booleanArrayOf(false) }
+    val menu by rememberUpdatedState(onMenu)
     val scale by animateFloatAsState(if (focused) focusScale else 1f, label = "focusScale")
     val background = when {
         focused -> Accent.copy(alpha = 0.32f)
@@ -103,6 +119,7 @@ fun FocusCard(
                 if (it.isFocused) onFocus?.invoke()
             }
             .onPreviewKeyEvent { event ->
+                byTouch[0] = false
                 if (onMenu != null && event.key == Key.Menu) {
                     if (event.type == KeyEventType.KeyUp) onMenu()
                     true
@@ -116,15 +133,62 @@ fun FocusCard(
                     false
                 }
             }
+            // Téléphone, tablette : appui long du doigt = ☰.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    byTouch[0] = true
+                    if (menu == null) return@awaitEachGesture
+                    val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: break
+                            // Doigt levé, ou défilement de la liste.
+                            if (!change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                        }
+                        true
+                    }
+                    if (ended == null) {
+                        menu?.invoke()
+                        // Le relâchement ne doit pas ouvrir la carte.
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = { if (touchSelects && byTouch[0]) onFocus?.invoke() else onClick() },
             ),
     ) {
         content(focused)
     }
 }
+
+/** Appareil qu'on touche (téléphone, tablette). Certaines télés annoncent un écran tactile : elles ne comptent pas. */
+fun isTouchDevice(context: Context): Boolean = context.packageManager.run {
+    hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN) && !hasSystemFeature(PackageManager.FEATURE_LEANBACK) && !hasSystemFeature("amazon.hardware.fire_tv")
+}
+
+@Composable
+fun rememberTouch(): Boolean {
+    val context = LocalContext.current
+    return remember { isTouchDevice(context) }
+}
+
+/** Les écrans sont dessinés pour une télé (540 dp de haut). Sur un téléphone couché, tout est réduit pour tenir en entier. */
+@Composable
+fun FitSmallScreen(content: @Composable () -> Unit) {
+    val height = LocalConfiguration.current.screenHeightDp
+    val density = LocalDensity.current
+    val factor = screenFactor(height)
+    if (factor == 1f) content()
+    else CompositionLocalProvider(LocalDensity provides Density(density.density * factor, density.fontScale.coerceAtMost(1.1f))) { content() }
+}
+
+internal fun screenFactor(heightDp: Int): Float = if (heightDp in 1..519) (heightDp / 520f).coerceAtLeast(0.6f) else 1f
 
 @Composable
 fun TvButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {

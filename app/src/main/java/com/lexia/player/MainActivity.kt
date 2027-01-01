@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import com.lexia.player.ui.FitSmallScreen
 import androidx.lifecycle.lifecycleScope
 import com.lexia.player.billing.Feature
 import com.lexia.player.billing.Licensing
@@ -116,14 +117,14 @@ class MainActivity : ComponentActivity() {
         // Écran recréé par le système : la demande de Maison a déjà été suivie.
         val request = if (savedInstanceState == null) MaisonRequest.of(intent) else null
         setContent {
-            LexiaTheme {
+            LexiaTheme { FitSmallScreen {
                 App(prefs, request, onChannel = { backToMaison = true }) { items, index ->
                     PreviewPlayer.stop()
                     PlayQueue.set(items, index)
                     PlayQueue.sensitive = Parental.unlocked
                     startActivity(Intent(this, PlayerActivity::class.java))
                 }
-            }
+            } }
         }
     }
 

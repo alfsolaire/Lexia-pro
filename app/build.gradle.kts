@@ -11,8 +11,8 @@ android {
     defaultConfig {
         minSdk = 22
         targetSdk = 34
-        versionCode = 48
-        versionName = "1.20.2"
+        versionCode = 49
+        versionName = "1.21.0"
     }
 
     // Version « direct » : installation via Downloader, sans achat (usage personnel).

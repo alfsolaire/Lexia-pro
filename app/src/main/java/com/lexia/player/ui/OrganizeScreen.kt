@@ -2,6 +2,7 @@ package com.lexia.player.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +34,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +60,7 @@ fun OrganizeScreen(all: List<Category>, order: List<String>, onOrder: (List<Stri
     var lastAll by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var held by remember { mutableStateOf<String?>(null) }
+    val touch = rememberTouch()
     val byId = remember(all) { all.associateBy { it.id } }
     val mine = order.mapNotNull { byId[it] }
     val folded = remember(all) { all.map { SearchText.fold(it.name) } }
@@ -135,7 +138,18 @@ fun OrganizeScreen(all: List<Category>, order: List<String>, onOrder: (List<Stri
                     ) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (taken) "↕" else "${index + 1}", color = if (taken) Accent else TextDim, fontSize = 16.sp, modifier = Modifier.width(34.dp))
-                            Text(category.name, color = TextMain, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(category.name, color = TextMain, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (taken && touch) {
+                                for ((symbol, by) in listOf("▲" to -1, "▼" to 1)) {
+                                    // Sans focus : la télécommande n'en a pas besoin.
+                                    Text(
+                                        symbol, color = Accent, fontSize = 24.sp,
+                                        modifier = Modifier.pointerInput(order, by) {
+                                            detectTapGestures { onOrder(ListOrder.move(order, mine.map { it.id }, category.id, by)) }
+                                        }.padding(horizontal = 14.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

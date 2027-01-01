@@ -314,7 +314,7 @@ fun BrowseScreen(
                 )
                 Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 24.dp, top = 20.dp)) {
                     Text(
-                        S.itemsHint(visible.size),
+                        if (rememberTouch()) S.touchHint(type == ContentType.LIVE || (type == ContentType.MOVIE && provider.hasMovieInfo)) else S.itemsHint(visible.size),
                         color = TextDim,
                         fontSize = 14.sp,
                     )
@@ -335,7 +335,7 @@ fun BrowseScreen(
                     } else if (type == ContentType.LIVE) {
                         Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxHeight()) {
-                                ChannelList(visible, favorites, selected + query, open, toggleFavorite) { focusedChannel = it }
+                                ChannelList(visible, favorites, selected + query, open, toggleFavorite, focusedChannel) { focusedChannel = it }
                             }
                             Spacer(Modifier.width(16.dp))
                             EpgPanel(
@@ -346,7 +346,7 @@ fun BrowseScreen(
                         }
                     } else {
                         Box(Modifier.weight(1f)) {
-                            PosterGrid(visible, favorites, selected + query, open, toggleFavorite, { focusedMovie = it }) { item ->
+                            PosterGrid(visible, favorites, selected + query, open, toggleFavorite, { focusedMovie = it }, focusedMovie.takeIf { type == ContentType.MOVIE && provider.hasMovieInfo }, type == ContentType.MOVIE && provider.hasMovieInfo) { item ->
                                 item.choices.firstNotNullOfOrNull { v -> v.url?.let { progress[it] } }
                             }
                         }
@@ -485,8 +485,10 @@ private fun ChannelList(
     resetKey: String,
     onOpen: (Int) -> Unit,
     onFavorite: (Content) -> Unit,
+    focused: Content?,
     onFocused: (Content) -> Unit,
 ) {
+    val touch = rememberTouch()
     val state = remember(resetKey) { LazyListState() }
     LazyColumn(
         state = state,
@@ -499,6 +501,8 @@ private fun ChannelList(
                 onClick = { onOpen(index) },
                 onMenu = { onFavorite(channel) },
                 onFocus = { onFocused(channel) },
+                selected = touch && focused == channel,
+                touchSelects = focused != channel,
                 focusScale = 1.02f,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -532,8 +536,11 @@ private fun PosterGrid(
     onOpen: (Int) -> Unit,
     onFavorite: (Content) -> Unit,
     onFocused: (Content) -> Unit,
+    focused: Content?,
+    hasPanel: Boolean,
     progressOf: (Content) -> Float?,
 ) {
+    val touch = rememberTouch()
     val state = remember(resetKey) { LazyGridState() }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
@@ -544,7 +551,10 @@ private fun PosterGrid(
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(posters) { index, item ->
-            FocusCard(onClick = { onOpen(index) }, onMenu = { onFavorite(item) }, onFocus = { onFocused(item) }) {
+            FocusCard(
+                onClick = { onOpen(index) }, onMenu = { onFavorite(item) }, onFocus = { onFocused(item) },
+                selected = touch && focused == item, touchSelects = hasPanel && focused != item,
+            ) {
                 Column {
                     Box {
                         AsyncImage(

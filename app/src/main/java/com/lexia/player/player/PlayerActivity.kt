@@ -10,6 +10,7 @@ import android.widget.ImageView
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.lexia.player.ui.qrBitmap
 import com.lexia.player.i18n.S
+import com.lexia.player.ui.isTouchDevice
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -104,6 +106,12 @@ class PlayerActivity : ComponentActivity() {
     private var liveLeadMs = 0L
     private var rewindTarget: Long? = null
     private var rewindButton: View? = null
+    private var forwardButton: View? = null
+    private var liveButton: View? = null
+    private var touch = false
+    private var downX = 0f
+    private var downY = 0f
+    private var swipeAllowed = false
     private val reconnect = Runnable {
         lastLiveRetry = System.currentTimeMillis()
         showOverlay(S.reconnecting, 3000)
@@ -197,6 +205,12 @@ class PlayerActivity : ComponentActivity() {
         // Ajoutés à gauche de la barre : ⓘ d'abord, puis ⧉ à sa droite.
         addBarButton("⧉", S.copyAddress, 0) { showAddress(true) }
         addBarButton("ⓘ", S.streamInfo, 0) { showInfo(infoPanel.visibility != View.VISIBLE) }
+        // Au doigt : avancer et revenir au direct (à la télécommande : ▶ et ⏩).
+        touch = isTouchDevice(this)
+        if (touch) {
+            liveButton = addBarButton("⏭", S.backToLive, 0) { backToLive() }?.apply { visibility = View.GONE }
+            forwardButton = addBarButton("⏩", "+10 s", 0) { if (liveDelay() > LIVE_EDGE_MS) liveStep(SEEK_STEP_MS) else alreadyLive() }?.apply { visibility = View.GONE }
+        }
         rewindButton = addBarButton("⏪", S.rewindLive, 0) { liveStep(-SEEK_STEP_MS) }?.apply { visibility = View.GONE }
         // Visible seulement si la vidéo a des sous-titres (voir onTracksChanged).
         subtitleButton = addBarButton("💬", S.subtitles, 0) { showSubtitles() }?.apply { visibility = View.GONE }
@@ -458,7 +472,7 @@ class PlayerActivity : ComponentActivity() {
         val item = items[i].copy(url = url)
         // Même chaîne rappelée (coupure, retour au direct) : ce qui est déjà gardé reste relisible.
         stopTimeshift(keep = item.type == ContentType.LIVE && current?.url == url)
-        rewindButton?.visibility = if (item.type == ContentType.LIVE) View.VISIBLE else View.GONE
+        for (b in listOf(rewindButton, forwardButton, liveButton)) b?.visibility = if (item.type == ContentType.LIVE) View.VISIBLE else View.GONE
         rewindSubtitles?.stop()
         subtitleMenu.hide()
         // La piste choisie appartient à la vidéo précédente ; la langue choisie, elle, reste.
@@ -564,6 +578,32 @@ class PlayerActivity : ComponentActivity() {
 
     /** Touche déjà traitée à l'appui : son relâchement ne doit pas ouvrir les boutons du lecteur (sinon on ne peut plus zapper). */
     private var swallowUp = 0
+
+    /** Au doigt : glisser change de chaîne (comme sur iPhone), toucher un message d'erreur réessaie. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                // Boutons affichés ou panneau ouvert : le doigt sert à autre chose (barre de temps…).
+                swipeAllowed = ::playerView.isInitialized && !playerView.isControllerFullyVisible &&
+                    infoPanel.visibility != View.VISIBLE && addressPanel.visibility != View.VISIBLE && subtitleMenu.view.visibility != View.VISIBLE
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> swipeAllowed = false
+            MotionEvent.ACTION_UP -> if (swipeAllowed) {
+                val step = swipeStep(event.x - downX, event.y - downY, 80 * resources.displayMetrics.density)
+                if (errorShown || (isLive && step != 0)) {
+                    // Le geste est pris : la vue du dessous n'ouvre pas ses boutons.
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    play(PlayQueue.index + if (isLive) step else 0)
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (planBanner.onKey(event)) return true
@@ -907,7 +947,7 @@ class PlayerActivity : ComponentActivity() {
         playerView.hideController()
         val info = problem.info(code)
         val name = PlayQueue.items.getOrNull(PlayQueue.index)?.name.orEmpty()
-        showOverlay("$name\n\n⚠  ${info.problem}\n${info.action}\n${S.technicalCode(info.code)}\n\n${S.playerRetryHint}", 600_000)
+        showOverlay("$name\n\n⚠  ${info.problem}\n${info.action}\n${S.technicalCode(info.code)}\n\n${if (touch) S.touchRetry else S.playerRetryHint}", 600_000)
     }
 
     private fun cancelSlowCheck() {
@@ -974,4 +1014,11 @@ class PlayerActivity : ComponentActivity() {
         private const val SAVE_INTERVAL_MS = 15_000L
         private const val MIN_RESUME_MS = 30_000L
     }
+}
+
+/** Glissement franc et horizontal : vers la gauche, chaîne suivante ; vers la droite, chaîne précédente ; 0 sinon. */
+internal fun swipeStep(dx: Float, dy: Float, minimum: Float): Int = when {
+    kotlin.math.abs(dx) < minimum || kotlin.math.abs(dx) < 1.5f * kotlin.math.abs(dy) -> 0
+    dx < 0 -> 1
+    else -> -1
 }
